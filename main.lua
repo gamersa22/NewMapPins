@@ -2,8 +2,14 @@ local ADDON_NAME = 'NewMapPins'
 local ADDON_VERSION = 'X'
 local EVENT_NAMESPACE = ADDON_NAME..'_EVENT_NAMESPACE'
 
+local abs = math.abs
+
 local function _t(filename)
 	return ('/%s/textures/%s'):format(ADDON_NAME, filename)
+end
+
+local function _a(atlasName)  -- TODO: move textures to main folder
+	return ('/%s/AtlasCreator/out/%s'):format(ADDON_NAME, atlasName)
 end
 
 local function _getFileName()
@@ -15,7 +21,7 @@ local function GetCroppedAchievementInfo(id)
     return (name:gsub('<<player{([^/}]+)/[^}]+}>>', '%1')), icon
 end
 
-local function ShowInformationTooltip(icon, name, ...)
+local function ShowInInformationTooltip(icon, name, ...)
 	if IsInGamepadPreferredMode() then
 		error('Not implemented')
 		-- ZO_MapLocationTooltip_Gamepad:LayoutIconStringLine(ZO_MapLocationTooltip_Gamepad.tooltip, icon, zo_strformat("<<1>>", name), ZO_MapLocationTooltip_Gamepad.tooltip:GetStyle("mapLocationTooltipWayshrineHeader"))
@@ -82,7 +88,8 @@ local DEFAULTS_GLOBAL = {
     pinsize = 20,
 }
 
-local DEFAULT_PIN_SIZE = 20
+local DEFAULT_PIN_SIZE = 24
+local DEFAULT_PIN_DRAW_LEVEL = 101
 
 -- TODO: #rearrange_pin_type_indices #add_new_pin_type
 local DELVE_BOSSES = 1
@@ -147,7 +154,7 @@ PinTypes[DELVE_BOSSES] = {
 	maxDistance = 0.05,
 	level = 30,
 	texture = '/esoui/art/icons/poi/poi_groupboss_incomplete.dds',
-	size = 25,
+	size = 30,
 	coords = 'Bosses',
 	panels = {PANEL_PVE, PANEL_PVP},
 	getPins = function(self)
@@ -197,7 +204,7 @@ PinTypes[DELVE_BOSSES] = {
 				name = ('[%d] %s'):format(tag[2], name)
 			end
 
-			ShowInformationTooltip(icon, name, text1, text2)
+			ShowInInformationTooltip(icon, name, text1, text2)
 		end,
 	},
 }
@@ -206,9 +213,9 @@ PinTypes[DELVE_BOSSES_DONE] = {
 	name = MAP_PINS_SI_DELVE_BOSSES_DONE,
 	labelIcon = '/esoui/art/icons/poi/poi_groupboss_complete.dds',
 	maxDistance = 0.05,
-	level = 30,  -- TODO: never used yet
+	level = 30,
 	texture = '/esoui/art/icons/poi/poi_groupboss_complete.dds',
-	size = 25,
+	size = 30,
 	panels = {PANEL_PVE, PANEL_PVP},
 	getPins = function(self)
 		local map = _getFileName()
@@ -236,26 +243,56 @@ PinTypes[DELVE_BOSSES_DONE] = {
 	tooltip = PinTypes[DELVE_BOSSES].tooltip,
 }
 
-PinTypes[SKYSHARDS] = {
-	name = MAP_PINS_SI_SKYSHARDS,
-	labelIcon = _t('Skyshard_1.dds'),
-	maxDistance = 0.05,
-	level = 100,
-	texture = _t('Skyshard_1.dds'),  -- TODO: #skyshard_seen_texture
-	size = 28,
-	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
-	getPins = function(self)
-		local map = _getFileName()
-		local pinData = MP['SkyShards'][map]
+local function _getFixedSkyshardZoneId(zoneId)
+	local dsf = MP.dumbSkyshardFix
 
-		if not pinData then return end  -- TODO: add diagnostic warn
+	if dsf[zoneId] then
+		zoneId = dsf[zoneId]
+	end
 
-		local out = {}
+	return zoneId
+end
+
+local function _getSkyshardPins(acquired)
+	local map = _getFileName()
+	local pinData = MP['SkyShards'][map]
+
+	local zoneId = _getFixedSkyshardZoneId(GetZoneId(GetCurrentMapZoneIndex()))
+	local skyshardAchievements = MP.SkyshardZoneAchievements[zoneId]
+	if not skyshardAchievements then
+		zoneId = _getFixedSkyshardZoneId(GetParentZoneId(zoneId))
+		skyshardAchievements = MP.SkyshardZoneAchievements[zoneId]
+	end
+
+	if not (pinData or skyshardAchievements) then return end  -- TODO: add diagnostic warn
+
+	local out = {}
+
+	if skyshardAchievements then
+		for _, achievementId in pairs(skyshardAchievements) do
+			for criterionIndex = 1, GetNumSkyshardsInAchievement(achievementId) do  -- TODO: U51 skyshardIndex == criterionIndex?
+				local skyshardId = GetAchievementSkyshardId(achievementId, criterionIndex)  -- TODO: U52 GetAchievementCriterionSkyshardId
+				local skyshardDiscoveryStatus = GetSkyshardDiscoveryStatus(skyshardId)
+				if (skyshardDiscoveryStatus == SKYSHARD_DISCOVERY_STATUS_ACQUIRED) == acquired then
+					local normalizedX, normalizedY, inMap = GetNormalizedPositionForSkyshardId(skyshardId)
+					if inMap and normalizedX > 0 and normalizedX < 1 and normalizedY > 0 and normalizedY < 1 then
+						out[#out+1] = {
+							x = normalizedX,
+							y = normalizedY,
+							tag = {achievementId, criterionIndex, skyshardId},
+						}
+					end
+				end
+			end
+		end
+	end
+
+	if pinData then
 		for i = 1, #pinData do
 			local pinDatum = pinData[i]
 			local skyshardId = pinDatum[5]  -- TODO: what about 3 and 4? Why logic in legacy is so complex? Ask about DumbSkyshardFix #skyshard_parent_map_fix #skyshard_tooltip_legacy_fields
 			local skyshardDiscoveryStatus = GetSkyshardDiscoveryStatus(skyshardId)
-			if skyshardDiscoveryStatus ~= SKYSHARD_DISCOVERY_STATUS_ACQUIRED then
+			if (skyshardDiscoveryStatus == SKYSHARD_DISCOVERY_STATUS_ACQUIRED) == acquired then
 				out[#out+1] = {
 					x = pinDatum[1],
 					y = pinDatum[2],
@@ -263,9 +300,57 @@ PinTypes[SKYSHARDS] = {
 				}
 			end
 		end
+	end
 
-		return out
-	end,
+	return out
+end
+
+--[=[
+local function _getSkyshardPinsV2()
+	local lookup = {}
+	if pinData then
+		for i = 1, #pinData do
+			local pinDatum = pinData[i]
+			lookup[pinDatum[5]] = pinDatum
+		end
+	end
+
+	local numSkyshardsInZone = GetNumSkyshardsInZone(zoneId)
+	for skyshardIndex = 1, numSkyshardsInZone do
+		local skyshardId = GetZoneSkyshardId(zoneId, skyshardIndex)
+		local normalizedX, normalizedY, isShownInCurrentMap = GetNormalizedPositionForSkyshardId(skyshardId)
+
+		local skyshardDiscoveryStatus = GetSkyshardDiscoveryStatus(skyshardId)
+		if (skyshardDiscoveryStatus == SKYSHARD_DISCOVERY_STATUS_ACQUIRED) == acquired then
+
+			if not isShownInCurrentMap then
+				if lookup[skyshardId] then
+					normalizedX = lookup[skyshardId][1]
+					normalizedY = lookup[skyshardId][2]
+				else
+					df('.4%f .4%f', normalizedX, normalizedY)
+				end
+			end
+
+			out[#out+1] = {
+				x = normalizedX,
+				y = normalizedY,
+				tag = {nil, nil, skyshardId},
+			}
+		end
+	end
+end
+--]=]
+
+PinTypes[SKYSHARDS] = {
+	name = MAP_PINS_SI_SKYSHARDS,
+	labelIcon = _t('Skyshard_1.dds'),
+	maxDistance = 0.05,
+	level = 100,
+	texture = _t('Skyshard_1.dds'),  -- TODO: #skyshard_seen_texture
+	size = 32,
+	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
+	getPins = function() return _getSkyshardPins(false) end,
 	tooltip = {
 		-- TODO: legacy ZOS way of doing this is kinda fragile and disconnect between tooltip and creator is possible :/
 		tooltip = ZO_MAP_TOOLTIP_MODE.INFORMATION,
@@ -278,7 +363,7 @@ PinTypes[SKYSHARDS] = {
 				name = ('[%d] %s'):format(tag[2], name)
 			end
 
-			ShowInformationTooltip(icon, name, text)
+			ShowInInformationTooltip(icon, name, text)
 		end,
 	},
 }
@@ -289,30 +374,9 @@ PinTypes[SKYSHARDS_DONE] = {  -- TODO: #pintypes_skyshards_done_comment
 	maxDistance = 0.05,
 	level = 100,
 	texture = '/esoui/art/tutorial/gamepad/achievement_categoryicon_skyshards.dds',
-	size = 28,  -- 1.38 * 20 - does 0.02 actually matter?
+	size = 28,
 	panels = {PANEL_PVE, PANEL_PVP},
-	getPins = function(self)
-		local map = _getFileName()
-		local pinData = MP['SkyShards'][map]
-
-		if not pinData then return end  -- TODO: add diagnostic warn
-
-		local out = {}
-		for i = 1, #pinData do
-			local pinDatum = pinData[i]
-			local skyshardId = pinDatum[5]  -- TODO: what about 3 and 4? Why logic in legacy is so complex? Ask about DumbSkyshardFix
-			local skyshardDiscoveryStatus = GetSkyshardDiscoveryStatus(skyshardId)
-			if skyshardDiscoveryStatus == SKYSHARD_DISCOVERY_STATUS_ACQUIRED then
-				out[#out+1] = {
-					x = pinDatum[1],
-					y = pinDatum[2],
-					tag = {pinDatum[3], pinDatum[4], skyshardId},
-				}
-			end
-		end
-
-		return out
-	end,
+	getPins = function() return _getSkyshardPins(true) end,
 	tooltip = PinTypes[SKYSHARDS].tooltip,
 }
 
@@ -322,7 +386,7 @@ PinTypes[LOREBOOKS] = {
 	maxDistance = 0.05,
 	level = 100,
 	texture = _t('Lorebook_1.dds'),
-	tint = ZO_ColorDef:New(.6, .6, 1, .8),
+	tint = ZO_ColorDef:New(.6, .6, 1, .8),  -- TODO: tint
 	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
 	getPins = function(self)
 		local map = _getFileName()
@@ -340,6 +404,7 @@ PinTypes[LOREBOOKS] = {
 					x = pinDatum[1],
 					y = pinDatum[2],
 					tag = bookId,
+					-- TODO: feature: can do dirrerent textures for different books
 				}
 			end
 		end
@@ -355,7 +420,7 @@ PinTypes[LOREBOOKS] = {
 
 			local name = ('[%d] %s'):format(bookIndex, title)
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
@@ -381,32 +446,18 @@ local TREASURE_MAP_TEXTURES = {
 
 -- TODO: kinda meh because you have to keet it and table above in sync with atlas...
 -- TODO: it can be not required, see `tooltip` question
-local TREASURE_MAPS_ICONS = {
-	_t('Treasure_1.dds'),
-	_t('Treasure_2.dds'),
-	_t('Treasure_3.dds'),
-	_t('Treasure_4.dds'),
-	'esoui/art/icons/gear_reach_staff_c.dds',
-    'esoui/art/icons/gear_reach_2hsword_c.dds',
-    'esoui/art/icons/gear_reach_bow_c.dds',
-    'esoui/art/icons/gear_reach_1haxe_c.dds',
-    'esoui/art/icons/gear_reach_shield_c.dds',
-    'esoui/art/icons/gear_reach_2haxe_c.dds',
-    'esoui/art/icons/gear_reach_dagger_c.dds',
-    'esoui/art/icons/gear_reach_1hhammer_c.dds',
-    'esoui/art/icons/gear_reach_1hsword_c.dds',
-    'esoui/art/icons/gear_reach_2hhammer_c.dds',
-}
+-- local TREASURE_MAPS_ICONS = {
+--     ["../textures/Treasure_1.dds"] = 1,
+-- 	-- ...
+-- }
 
 PinTypes[TREASURE_MAPS] = {
 	name = MAP_PINS_SI_TREASURE_MAPS,
 	labelIcon = _t('Treasure_1.dds'),
 	maxDistance = 0.05,
-	level = 101,
-	-- texture = function(self) return self.m_PinTag.texture end,
-	size = 28,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	size = 34,
+	atlas = _a('TREASURE_MAPS.dds'),
+	atlasW = 7,
 	atlasH = 2,
 	panels = {PANEL_PVE, PANEL_PVP},
 	getPins = function(self)
@@ -420,7 +471,7 @@ PinTypes[TREASURE_MAPS] = {
 		for _, itemData in pairs(SHARED_INVENTORY:GenerateFullSlotData(nil, BAG_BACKPACK)) do
 			if itemData and itemData.itemType == ITEMTYPE_TROPHY then
 				local itemId = GetItemId(BAG_BACKPACK, itemData.slotIndex)
-				backpackTrophies[itemId] = itemData  -- TODO: it overwrites (OK imo, reevaluate later) 
+				backpackTrophies[itemId] = itemData  -- TODO: it overwrites (OK imo, reevaluate later)
 			end
 		end
 
@@ -431,11 +482,13 @@ PinTypes[TREASURE_MAPS] = {
 
 			local itemData = backpackTrophies[itemId]
 			if itemData then
-				local atlasIndex = 1
-				if type(pinData[4]) == 'string' then
-					atlasIndex = TREASURE_MAP_TEXTURES[someIdentifier]
-				elseif pinData[4] then
-					atlasIndex = itemData.stackCount > 1 and 4 or 3
+				local atlasIndex = 1  -- TODO: 1 is never used?
+				if someIdentifier then
+					if type(someIdentifier) == 'string' then
+						atlasIndex = TREASURE_MAP_TEXTURES[someIdentifier]
+					else
+						atlasIndex = itemData.stackCount > 1 and 4 or 3
+					end
 				else
 					atlasIndex = 2
 				end
@@ -468,21 +521,22 @@ PinTypes[TREASURE_MAPS] = {
 			local icon, stack, sellPrice, meetsUsageRequirement, locked, equipType, itemStyleId, functionalQuality, displayQuality = GetItemInfo(bagId, slotIndex)
 			local name = ('%s (%d)'):format(GetItemName(bagId, slotIndex), stack)
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
 
+local TINT_TREASURE_CHEST_2_TYPE = ZO_ColorDef:New(.6, .6, 1, .8)
 PinTypes[TREASURE_CHESTS] = {
 	name = MAP_PINS_SI_TREASURE_CHESTS,
 	labelIcon = _t('Chest_1.dds'),
 	maxDistance = 0.05,
 	level = 100,
 	-- texture = _t('Chest_1.dds'),
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-	size = 22,
+	atlas = _a('TREASURE_CHESTS.dds'),
+	atlasW = 2,
+	atlasH = 1,
+	size = 26,
 	tint = ZO_ColorDef:New(1, 1, 1, .8),  -- tint=ZO_ColorDef:New(.8,.8,.5,.9)
 	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
 	getPins = function(self)
@@ -491,7 +545,7 @@ PinTypes[TREASURE_CHESTS] = {
 
 		if not data then return end  -- TODO: add diagnostic warn
 
-		local x, y = GetMapPlayerPosition('player')  -- TODO
+		local px, py = GetMapPlayerPosition('player')  -- TODO
 		local k = GetMapContentType() == MAP_CONTENT_DUNGEON and 4 or 1  -- TODO
 
 		-- TODO: move outside
@@ -509,13 +563,13 @@ PinTypes[TREASURE_CHESTS] = {
 			if coords then
 				for i = 1, #coords do
 					local pinDatum = coords[i]
-					-- if math.abs(pinDatum[1] - x) < 0.08 * k and math.abs(pinDatum[2] - y) < 0.08 * k then
-					-- TODO: how this updates?
-					if true then
+					local x, y = pinDatum[1], pinDatum[2]
+					if abs(x - px) < 0.08 * k and abs(y - py) < 0.08 * k then  -- TODO: how this updates?
 						out[#out+1] = {
 							x = pinDatum[1],
 							y = pinDatum[2],
-							atlasIndex = chestType,
+							atlasIndex = 1,
+							tint = (chestType == 2) and TINT_TREASURE_CHEST_2_TYPE
 						}
 					end
 				end
@@ -589,7 +643,7 @@ local DUMMY_ITEM_LINK_2 = '|H1:item:%d:370:50:0:0:0:0:0:0:0:0:0:0:0:0:1:0:0:0:10
 local function GetSetDescription(setData)
 	if setData then
 		local itemLink = DUMMY_ITEM_LINK_2:format(setData[1])
-		local _, setName, numBonuses = GetItemLinkSetInfo(itemLink)
+		local _, setName, numBonuses = GetItemLinkSetInfo(itemLink, false)
 		local setBonuses = zo_strformat('|cEEEEEE<<1>> traits required|r\n', setData[2])
 		local numRequired, Description
 		for i = 1, numBonuses do
@@ -611,17 +665,122 @@ local function GetSetDescription(setData)
 	end
 end
 
+local UNKNOWN_POI_ATLAS = {
+    ['/esoui/art/icons/poi/poi_ic_boneshard_complete.dds'] = 1,
+    ['/esoui/art/icons/poi/poi_town_incomplete.dds'] = 2,
+    ['/esoui/art/icons/poi/poi_areaofinterest_incomplete.dds'] = 3,
+    ['/esoui/art/icons/poi/poi_tower_incomplete.dds'] = 4,
+    ['/esoui/art/icons/poi/poi_group_ruin_incomplete.dds'] = 5,
+    ['/esoui/art/icons/poi/poi_town_complete.dds'] = 6,
+    ['/esoui/art/icons/poi/poi_groupboss_complete.dds'] = 7,
+    ['/esoui/art/icons/poi/poi_ic_planararmorscraps_complete.dds'] = 8,
+    ['/esoui/art/icons/poi/poi_portal_incomplete.dds'] = 9,
+    ['/esoui/art/icons/poi/poi_ruin_incomplete.dds'] = 10,
+    ['/esoui/art/icons/poi/poi_grove_incomplete.dds'] = 11,
+    ['/esoui/art/icons/poi/poi_u26_nord_boat_incomplete.dds'] = 12,
+    ['/esoui/art/icons/poi/poi_ic_darkether_complete.dds'] = 13,
+    ['/esoui/art/icons/poi/poi_group_estate_incomplete.dds'] = 14,
+    ['/esoui/art/icons/poi/poi_camp_incomplete.dds'] = 15,
+    ['/esoui/art/icons/poi/poi_mundus_incomplete.dds'] = 16,
+    ['/esoui/art/icons/poi/poi_ruin_complete.dds'] = 17,
+    ['/esoui/art/icons/poi/poi_lighthouse_complete.dds'] = 18,
+    ['/esoui/art/icons/poi/poi_farm_incomplete.dds'] = 19,
+    ['/esoui/art/icons/poi/poi_camp_complete.dds'] = 20,
+    ['/esoui/art/icons/poi/poi_sewer_incomplete.dds'] = 21,
+    ['/esoui/art/icons/poi/poi_ic_tinyclaw_complete.dds'] = 22,
+    ['/esoui/art/icons/poi/poi_cemetary_incomplete.dds'] = 23,
+    ['/esoui/art/icons/poi/poi_darkbrotherhood_complete.dds'] = 24,
+    ['/esoui/art/icons/poi/poi_wayshrine_complete.dds'] = 25,
+    ['/esoui/art/icons/poi/poi_crypt_complete.dds'] = 26,
+    ['/esoui/art/icons/poi/poi_mundus_complete.dds'] = 27,
+    ['/esoui/art/icons/poi/poi_daedricruin_incomplete.dds'] = 28,
+    ['/esoui/art/icons/poi/poi_dock_incomplete.dds'] = 29,
+    ['/esoui/art/icons/poi/poi_ic_daedricembers_incomplete.dds'] = 30,
+    ['/esoui/art/icons/poi/poi_battlefield_complete.dds'] = 31,
+    ['/esoui/art/icons/poi/u49_adventurezone_entrance.dds'] = 32,
+    ['/esoui/art/icons/poi/poi_u26_nord_boat_complete.dds'] = 33,
+    ['/esoui/art/icons/poi/poi_freerunner_incomplete.dds'] = 34,
+    ['/esoui/art/icons/poi/poi_mine_incomplete.dds'] = 35,
+    ['/esoui/art/icons/poi/poi_crafting_complete.dds'] = 36,
+    ['/esoui/art/icons/poi/poi_ayleidruin_complete.dds'] = 37,
+    ['/esoui/art/icons/poi/poi_solotrial_incomplete.dds'] = 38,
+    ['/esoui/art/icons/poi/poi_dungeon_complete.dds'] = 39,
+    ['/esoui/art/icons/poi/poi_adventurezone_jumppad_complete.dds'] = 40,
+    ['/esoui/art/icons/poi/u49_poi_adventurezone_skirmish.dds'] = 41,
+    ['/esoui/art/icons/poi/poi_areaofinterest_complete.dds'] = 42,
+    ['/esoui/art/icons/poi/u49_poi_adventurezone_contentgrouptimed.dds'] = 43,
+    ['/esoui/art/icons/poi/poi_keep_complete.dds'] = 44,
+    ['/esoui/art/icons/poi/poi_shrine_vampire_incomplete.dds'] = 45,
+    ['/esoui/art/icons/poi/poi_group_battleground_incomplete.dds'] = 46,
+    ['/esoui/art/icons/poi/poi_group_portal_complete.dds'] = 47,
+    ['/esoui/art/icons/poi/u49_adventurezone_faction_glittering.dds'] = 48,
+    ['/esoui/art/icons/poi/u49_adventurezone_faction_thousandeyes.dds'] = 49,
+    ['/esoui/art/icons/poi/poi_groupinstance_incomplete.dds'] = 50,
+    ['/esoui/art/icons/poi/poi_group_keep_incomplete.dds'] = 51,
+    ['/esoui/art/icons/poi/poi_shrine_vampire_complete.dds'] = 52,
+    ['/esoui/art/icons/poi/poi_cave_complete.dds'] = 53,
+    ['/esoui/art/icons/poi/poi_endlessdungeon_incomplete.dds'] = 54,
+    ['/esoui/art/icons/poi/poi_mushromtower_complete.dds'] = 55,
+    ['/esoui/art/icons/poi/poi_group_portal_incomplete.dds'] = 56,
+    ['/esoui/art/icons/poi/poi_tower_complete.dds'] = 57,
+    ['/esoui/art/icons/poi/poi_ic_marklegion_complete.dds'] = 58,
+    ['/esoui/art/icons/poi/poi_ic_monstrousteeth_complete.dds'] = 59,
+    ['/esoui/art/icons/poi/poi_group_areaofinterest_complete.dds'] = 60,
+    ['/esoui/art/icons/poi/poi_ayleidruin_incomplete.dds'] = 61,
+    ['/esoui/art/icons/poi/poi_u26_dwemergear_incomplete.dds'] = 62,
+    ['/esoui/art/icons/poi/poi_explorable_incomplete.dds'] = 63,
+    ['/esoui/art/icons/poi/poi_delve_incomplete.dds'] = 64,
+    ['/esoui/art/icons/poi/poi_dwemerruin_incomplete.dds'] = 65,
+    ['/esoui/art/icons/poi/poi_crafting_incomplete.dds'] = 66,
+    ['/esoui/art/icons/poi/poi_u26_dwemergear_complete.dds'] = 67,
+    ['/esoui/art/icons/poi/poi_cemetary_complete.dds'] = 68,
+    ['/esoui/art/icons/poi/poi_group_house_owned.dds'] = 69,
+    ['/esoui/art/icons/poi/poi_gate_complete.dds'] = 70,
+    ['/esoui/art/icons/poi/poi_city_complete.dds'] = 71,
+    ['/esoui/art/icons/poi/poi_raiddungeon_complete.dds'] = 72,
+    ['/esoui/art/icons/poi/poi_shrine_werewolf_incomplete.dds'] = 73,
+    ['/esoui/art/icons/poi/poi_daedricruin_complete.dds'] = 74,
+    ['/esoui/art/icons/poi/poi_mushromtower_incomplete.dds'] = 75,
+    ['/esoui/art/icons/poi/poi_group_lighthouse_incomplete.dds'] = 76,
+    ['/esoui/art/icons/poi/poi_ic_daedricshackles_incomplete.dds'] = 77,
+    ['/esoui/art/icons/poi/poi_groupinstance_complete.dds'] = 78,
+    ['/esoui/art/icons/poi/poi_battlefield_incomplete.dds'] = 79,
+    ['/esoui/art/icons/poi/poi_portal_complete.dds'] = 80,
+    ['/esoui/art/icons/poi/poi_sewer_complete.dds'] = 81,
+    ['/esoui/art/icons/poi/poi_dock_complete.dds'] = 82,
+    ['/esoui/art/icons/poi/poi_estate_incomplete.dds'] = 83,
+    ['/esoui/art/icons/poi/poi_estate_complete.dds'] = 84,
+    ['/esoui/art/icons/poi/u49_adventurezone_faction_ruckus.dds'] = 85,
+    ['/esoui/art/icons/poi/poi_mine_complete.dds'] = 86,
+    ['/esoui/art/icons/poi/poi_wayshrine_incomplete.dds'] = 87,
+    ['/esoui/art/icons/poi/poi_group_cave_incomplete.dds'] = 88,
+    ['/esoui/art/icons/poi/poi_city_incomplete.dds'] = 89,
+    ['/esoui/art/icons/poi/poi_lighthouse_incomplete.dds'] = 90,
+    ['/esoui/art/icons/poi/poi_group_areaofinterest_incomplete.dds'] = 91,
+    ['/esoui/art/icons/poi/poi_crypt_incomplete.dds'] = 92,
+    ['/esoui/art/icons/poi/poi_keep_incomplete.dds'] = 93,
+    ['/esoui/art/icons/poi/poi_delve_complete.dds'] = 94,
+    ['/esoui/art/icons/poi/poi_raiddungeon_incomplete.dds'] = 95,
+    ['/esoui/art/icons/poi/poi_dungeon_incomplete.dds'] = 96,
+    ['/esoui/art/icons/poi/poi_group_cemetery_incomplete.dds'] = 97,
+    ['/esoui/art/icons/poi/poi_groupboss_incomplete.dds'] = 98,
+    ['/esoui/art/icons/poi/poi_groupdelve_incomplete.dds'] = 99,
+    ['/esoui/art/icons/poi/poi_cave_incomplete.dds'] = 100,
+    ['/esoui/art/icons/poi/poi_grove_complete.dds'] = 101,
+    ['/esoui/art/icons/poi/poi_gate_incomplete.dds'] = 102,
+    ['/esoui/art/icons/poi/poi_group_house_unowned.dds'] = 103,
+}
+
 PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and crafting stations for some reason :/
 	name = MAP_PINS_SI_UNKNOWN_POI,
 	labelIcon = '/esoui/art/icons/poi/poi_areaofinterest_incomplete.dds',
 	filterTooltip = UNKNOWN_POI_FILTER_TOOLTIP_TEXT,
 	maxDistance = 0.05,
 	level = 10,
-	-- texture = function(self) return self.m_PinTag.texture end,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-	size = 40,
+	atlas = _a('UNKNOWN_POI.dds'),
+	atlasW = 14,
+	atlasH = 8,
+	size = 44,
 	tint = ZO_ColorDef:New(.7, .7, .7, .6),
 	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
 	getPins = function(self)
@@ -654,7 +813,7 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 						out[#out+1] = {
 							x = normalizedX,
 							y = normalizedY,
-							atlasIndex = 1,  -- TODO
+							atlasIndex = UNKNOWN_POI_ATLAS[icon],  -- TODO
 							tag = {zoneIndex, poiIndex, extras, data[poiIndex]},
 						}
 						-- TODO: size thing is weird
@@ -679,12 +838,14 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 
 			local text
 			if extras == 1 then	 -- Mundus
-				text = zo_strformat('<<C:1>>', GetAbilityDescription(data))
+				text = zo_strformat('<<C:1>>', GetAbilityDescription(data, nil, 'player'))
 			elseif extras == 2 then  -- Crafting station
 				name, text = GetSetDescription(data)
 			end
 
-			ShowInformationTooltip(icon, name, text)
+			df('Mouse over unkonwn POI: %s', name)
+
+			ShowInInformationTooltip(icon, name, text)
 		end,
 	},
 }
@@ -758,14 +919,12 @@ local UNDAUNTER_ICONS = {
 PinTypes[UNDAUNTED] = {
 	name = MAP_PINS_SI_UNDAUNTED,
 	labelIcon = '/esoui/art/icons/crafting_beer_003.dds',
-	-- texture = '/esoui/art/icons/crafting_beer_003.dds',
 	filterTooltip = _achievementTooltipBuilder(UNDAUNTER_ICONS),
-	atlas = _t('dummy8x2.dds'),  -- TODO  -- TODO: #per_pintype_atlas #atlas_layout_128x64
-	atlasW = 8,
-	atlasH = 2,
+	atlas = _a('UNDAUNTED.dds'), -- TODO: #per_pintype_atlas #atlas_layout_128x64
+	atlasW = 2,
+	atlasH = 1,
 	maxDistance = 0.05,
-	level = 101,
-	size = 20,
+	size = 24,
 	-- 	[704] = {name='pinType_This_One\'s_On_Me', texture=},
 	-- [1082] = {name='pinType_Undaunted_Rescuer', texture=},
 	panels = {PANEL_PVE},
@@ -783,7 +942,7 @@ PinTypes[UNDAUNTED] = {
 				text = GetAchievementCriterion(achievementId, criterionIndex)
 			end
 
-			ShowInformationTooltip(icon, name, text)
+			ShowInInformationTooltip(icon, name, text)
 		end,
 	},
 }
@@ -795,6 +954,9 @@ local LIGHTBRINGER_TOOLTIP_BODY_TEXT = ('%s\n%s\n%s'):format(
 	zo_strformat('|t24:24:<<4>>|t <<1>>', GetAchievementInfo(869))   -- Crime Pays
 )
 
+local WORLD_ACHIEVEMENTS_SIZES = {
+	[2] = DEFAULT_PIN_SIZE * 1.25,
+}
 PinTypes[WORLD_ACHIEVEMENTS] = {
 	name = MAP_PINS_SI_WORLD_ACHIEVEMENTS,
 	labelIcon = '/esoui/art/progression/progression_indexicon_world_up.dds',
@@ -809,18 +971,13 @@ PinTypes[WORLD_ACHIEVEMENTS] = {
 		-- zo_strformat("|t24:24:<<2>>|t <<1>>", GetCroppedAchievementInfo(869))  -- Crime Pays
 	}),
 	maxDistance = 0.05,
-	level = 101,
-	size = 20,  -- TODO: Lightbringer size 25!
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-
-	-- [10]={section=true,name='World_achievements',id={},pin={},texture='/esoui/art/progression/progression_indexicon_world_up.dds',
-	-- 	[872]={name='pinType_I_like_M\'aiq',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_066.dds',k=1},
-	-- 	[873]={name='pinType_Lightbringer',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/miscellaneous/help_icon.dds',k=1.25},
-	-- 	[716]={name='pinType_Peacemaker',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/ability_healer_017.dds',k=1},
-	-- },
-
+	-- size = ...,  -- TODO: Lightbringer size 25!
+	atlas = _a('WORLD_ACHIEVEMENTS.dds'),
+	atlasW = 3,
+	atlasH = 1,
+	getSize = function(pin)
+		return WORLD_ACHIEVEMENTS_SIZES[pin.atlasIndex]
+	end,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({872, 873, 716}),
 	tooltip = {
@@ -834,7 +991,7 @@ PinTypes[WORLD_ACHIEVEMENTS] = {
 				local name = GetString(SI_JOURNAL_MENU_ACHIEVEMENTS)
 				local text = LIGHTBRINGER_TOOLTIP_BODY_TEXT
 
-				ShowInformationTooltip(icon, name, text)
+				ShowInInformationTooltip(icon, name, text)
 			else
 				-- TODO: it is default achievement route, creator in general is too complex tbh, maybe simplify it?
 				PinTypes[UNDAUNTED].tooltip.creator(tag)
@@ -852,16 +1009,10 @@ PinTypes[ORSINIUM] = {
 		[1250] = 'esoui/art/icons/achievement_wrothgar_008.dds',
 	}),
 	maxDistance = 0.05,
+	atlas = _a('ORSINIUM.dds'),
+	atlasW = 3,
+	atlasH = 1,
 	level = 101,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-	size = 20,
-	-- [11]={section=true,name='Orsinium',id={},pin={},texture='/esoui/art/treeicons/tutorial_idexicon_wrothgar_up.dds',	
-	-- 	[1247]={name='pinType_One_Last_Brawl',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_wrothgar_010.dds',k=1},
-	-- 	[1316]={name='pinType_Orsinium_Patron',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_wrothgar_024.dds',k=1,},
-	-- 	[1250]={name='pinType_Wrothgar_Relic_Hunter',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_wrothgar_008.dds',k=1},
-	-- },
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1247, 1316, 1250}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -889,15 +1040,10 @@ PinTypes[THIEVES_GUILD] = {
 		[1383] = '/esoui/art/icons/achievement_thievesguild_044.dds',
 	}),
 	maxDistance = 0.05,
+	atlas = _a('THIEVES_GUILD.dds'),
+	atlasW = 2,
+	atlasH = 1,
 	level = 101,
-	size = 20,
-	-- [12]={section=true,name='Thieves_guild',id={},pin={},texture='/esoui/art/treeicons/tutorial_idexicon_thievesguild_up.dds',	--'/esoui/art/icons/store_thievesguilddlc_collectable.dds',
-	-- 	[1383]={name='pinType_A_Cutpurse_Above',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_thievesguild_044.dds',k=1},
-	-- 	[1349]={name='pinType_Breaking_And_Entering',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/perks_theives_guild_004.dds',k=1},
-	-- },
-	atlas = _t('dummy8x2.dds'),
-	atlasW = 8,
-	atlasH = 2,
 	panels = {PANEL_PVE},
 	getPins = function(self)
 		local map = _getFileName()
@@ -954,26 +1100,24 @@ PinTypes[THIEVES_GUILD] = {
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip  -- TODO: special case for 1383?
 }
 
+local MORROWIND_TINTS = {ZO_ColorDef:New(.8,.8,.8,.8)}
 PinTypes[MORROWIND] = {
 	name = MAP_PINS_SI_MORROWIND,
 	labelIcon = '/esoui/art/treeicons/tutorial_idexicon_morrowind_up.dds',  -- '/esoui/art/icons/store_morrowind_collectable.dds'
 	-- texture = '/esoui/art/treeicons/tutorial_idexicon_morrowind_up.dds',
 	filterTooltip = _achievementTooltipBuilder({
-		[1824] = _t('Scroll_1.dds'),  -- tint=ZO_ColorDef:New(.8,.8,.8,.8)}
+		[1824] = _t('Scroll_1.dds'),
 		[1712] = '/esoui/art/icons/poi/poi_crypt_incomplete.dds',
 		[1827] = '/esoui/art/icons/achievement_vvardenfel_032.dds',
 	}),
-	-- [13]={section=true,name='Morrowind',id={},pin={},
-	-- 	[1824]={name='pinType_Vivec_Lessons',done=false,ach=true,maxDistance=0.05,level=100,texture='/'..ADDON_NAME..'/textures/Scroll_1.dds',k=1,tint=ZO_ColorDef:New(.8,.8,.8,.8)},
-	-- 	[1712]={name='pinType_Ancestral_Tombs',done=false,ach=true,maxDistance=0.05,level=30,texture='/esoui/art/icons/poi/poi_crypt_incomplete.dds',k=1},
-	-- 	[1827]={name='pinType_Pilgrim\'s_Path',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_vvardenfel_032.dds',k=1},
-	-- },
 	maxDistance = 0.05,
-	level = 101,  -- TODO: different levels! + tints
-	size = 20,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
+	-- TODO: different levels?
+	atlas = _a('MORROWIND.dds'),
+	atlasW = 3,
+	atlasH = 1,
+	getTint = function(pin)
+		return MORROWIND_TINTS[pin.atlasIndex]
+	end,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1824, 1712, 1827}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -987,26 +1131,24 @@ PinTypes[MORROWIND] = {
 	-- }
 }
 
+local SUMMERSET_SIZES = {
+	[3] = DEFAULT_PIN_SIZE * 1.25,
+}
 PinTypes[SUMMERSET] = {
 	name = MAP_PINS_SI_SUMMERSET,
 	labelIcon = '/esoui/art/treeicons/tutorial_idexicon_summerset_up.dds',  -- '/esoui/art/icons/store_summerset_collectable.dds'
 	filterTooltip = _achievementTooltipBuilder({
 		[2099] = '/esoui/art/icons/quest_strosmkai_open_treasure_chest.dds',
 		[2211] = '/esoui/art/icons/crafting_stoneware_bottle_003.dds',
-		[2171] = '/esoui/art/icons/achievement_su_rds_01.dds',  -- TODO: k=1.25  -- '/esoui/art/miscellaneous/help_icon.dds'?
+		[2171] = '/esoui/art/icons/achievement_su_rds_01.dds',
 	}),
-	-- [14]={section=true,name='Summerset',id={},pin={},
-	-- 	[2099]={name='pinType_Summerset_Relics',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/quest_strosmkai_open_treasure_chest.dds',k=1},
-	-- 	[2211]={name='pinType_Message_in_Bottle',done=false,ach=true,maxDistance=0.05,level=100,texture='/esoui/art/icons/crafting_stoneware_bottle_003.dds',k=1},
-	-- 	[2171]={name='pinType_Summerset_world_event',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/miscellaneous/help_icon.dds',k=1.25,def_texture='/esoui/art/icons/achievement_su_rds_01.dds'},
-	-- },
-
 	maxDistance = 0.05,
-	level = 101,  -- TODO: different levels! + tints + size
-	size = 20,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
+	getSize = function(pin)
+		return SUMMERSET_SIZES[pin.atlasIndex]
+	end,
+	atlas = _a('SUMMERSET.dds'),
+	atlasW = 3,
+	atlasH = 1,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2099, 2211, 2171}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1021,7 +1163,6 @@ PinTypes[TIME_RIFTS] = {
 	name = MAP_PINS_SI_TIME_RIFTS,
 	labelIcon = _t('Treasure_1-2.dds'),
 	maxDistance = 0.05,
-	level = 101,
 	texture = _t('Treasure_1-2.dds'),
 	size = 36,
 	panels = {PANEL_PVE},
@@ -1061,7 +1202,7 @@ PinTypes[TIME_RIFTS] = {
 			local icon = _t('Treasure_1-2.dds')
 			local name = GetString(MAP_PINS_SI_TIME_RIFTS)
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
@@ -1074,12 +1215,11 @@ PinTypes[SHRINES] = {
 	labelIcon = '/esoui/art/icons/poi/poi_daedricruin_incomplete.dds',
 	filterTooltip = SHRINES_FILTER_TOOLTIP_TEXT,
 	maxDistance = 0.05,
-	level = 101,
-	size = 25,
+	size = 30,
 
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
+	atlas = _a('SHRINES.dds'),
+	atlasW = 2,
+	atlasH = 1,
 
 	panels = {PANEL_PVE},
 	getPins = function(self)
@@ -1112,14 +1252,15 @@ local FISHING_NODE_TYPE = {
 	['Salt']	= 4,
 	['Oily']	= 5,
 	['Mystic']	= 6,
-	['Running']	= 7
+	['Running']	= 7,
+	['Saltwater'] = 8,
 }
 
 local FISHING_BUCKET = {
-	[1] = 1,
-	[2] = 2, [5] = 2,  -- Oily = Foul
-	[3] = 3, [7] = 3,  -- Running = River
-	[4] = 4, [6] = 4,  -- Mystic = Salt
+	[1] = 2,		   		   -- Lake
+	[2] = 1, [5] = 1,  		   -- Oily = Foul
+	[3] = 3, [7] = 3,  		   -- Running = River
+	[4] = 4, [6] = 4, [8] = 4  -- Mystic = Salt = Saltwater
 }
 
 local function GetFishingNodeTypesLeftForAchievement(achievementId)
@@ -1166,10 +1307,9 @@ PinTypes[FISHING_NODES] = {
 	labelIcon = '/esoui/art/icons/achievements_indexicon_fishing_up.dds',
 	filterTooltip = FISHING_FILTER_TOOLTIP_TEXT,
 	maxDistance = 0.05,
-	level = 101,
-	size = 25,
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	size = 30,
+	atlas = _a('FISHING_NODES.dds'),
+	atlasW = 2,
 	atlasH = 2,
 	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
 	getPins = function(self)
@@ -1186,7 +1326,7 @@ PinTypes[FISHING_NODES] = {
 			local achievementId = MP.FishingZones[map] or MP.FishingZones[GetCurrentMapZoneIndex()]
 			if not achievementId then return end
 
-			nodesToShow = GetFishingNodeTypesLeftForAchievement(achievementId)
+			nodesToShow = GetFishingNodeTypesLeftForAchievement(achievementId)    -- TODO: check it works correctly
 		end
 
 		local out = {}
@@ -1257,16 +1397,7 @@ PinTypes[CLOCKWORK_CITY] = {
 	end,
 
 	texture = '/esoui/art/menubar/gamepad/gp_playermenu_icon_settings.dds',
-
-	-- [18]={section=true,name='pinType_Clockwork_City',id={},pin={},	
-	-- 	[1958]={name='pinType_Precursor_Maker',texture='/esoui/art/menubar/gamepad/gp_playermenu_icon_settings.dds',def_texture='/esoui/art/icons/achievement_update16_001.dds'},
-	-- },
 	maxDistance = 0.05,
-	level = 101,
-	size = 20,
-	-- atlas = _t('dummy8x2.dds'),  -- TODO
-	-- atlasW = 8,
-	-- atlasH = 2,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1958}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1300,15 +1431,9 @@ PinTypes[MURKMIRE] = {
 		[2358] = '/esoui/art/icons/achievement_murkmire_rescue_villagers.dds',  -- '/esoui/art/death/death_soulreservoir_icon.dds'
 		[2357] = '/esoui/art/icons/mh_hedgeguardian_strang.dds',  -- _t('Lorebook_1-2.dds')
 	}),
-	texture = '/esoui/art/treeicons/tutorial_idexicon_murkmire_up.dds',
-	-- [19]={section=true,name='pinType_Murkmire',id={},pin={}, 
-	-- 	[2320]={name='pinType_Chronic_Chronogler',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/inventory/gamepad/gp_inventory_icon_craftbag_stylematerial.dds',k=1,def_texture='/esoui/art/icons/achievement_murkmire_museum.dds'},
-	-- 	[2341]={name='pinType_Poems_of_Nothing',done=false,ach=true,maxDistance=0.05,level=101,texture='/'..ADDON_NAME..'/textures/Scroll_1.dds',k=1},
-	-- 	[2355]={name='pinType_Achievement_quests',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/tutorial/gamepad/gp_icon_new.dds',k=1},	--esoui/art/floatingmarkers/quest_icon.dds
-	-- 	[2330]={name='pinType_Surreptitiously_Shadowed',done=false,ach=true,maxDistance=0.05,level=111,texture='/esoui/art/miscellaneous/help_icon.dds',k=1,def_texture='/esoui/art/icons/achievement_murkmire_shadowscale_wisdom.dds'},
-	-- 	[2358]={name='pinType_Swamp_Rescuer',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/death/death_soulreservoir_icon.dds',k=1,def_texture='/esoui/art/icons/achievement_murkmire_rescue_villagers.dds'},
-	-- 	[2357]={name='pinType_Vine-Tongue_Traveler',done=false,ach=true,maxDistance=0.05,level=101,texture='/'..ADDON_NAME..'/textures/Lorebook_1-2.dds',k=1,def_texture='/esoui/art/icons/mh_hedgeguardian_strang.dds'},
-	-- },
+	atlas = _a('MURKMIRE.dds'),
+	atlasW = 3,
+	atlasH = 2,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2320, 2341, 2355, 2330, 2358, 2357}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1324,14 +1449,9 @@ PinTypes[ELSWEYR] = {
 		[2621] = '/esoui/art/icons/achievement_u24_familyofpirates.dds',
 		[2620] = '/esoui/art/icons/achievement_u24_grappletreasures.dds',
 	}),
-	texture = '/esoui/art/treeicons/tutorial_idexicon_elsweyr_up.dds',
-	-- [20]={section=true,name='pinType_Elsweyr',id={},pin={},texture='/esoui/art/treeicons/tutorial_idexicon_elsweyr_up.dds',
-	-- 	[2463]={name='pinType_Mural_Mender',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_els_museum_mural.dds',k=1},
-	-- 	[2534]={name='pinType_Pieces_of_History',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u24_museum_tapestry.dds',k=1},
-	-- 	[2619]={name='pinType_Theater_Critic',done=false,ach=true,maxDistance=0.05,level=101,texture='/'..ADDON_NAME..'/textures/Scroll_1.dds',k=1,def_texture='/esoui/art/icons/quest_book_003.dds'},
-	-- 	[2621]={name='pinType_Legacy_Slayer',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u24_familyofpirates.dds',k=1},
-	-- 	[2620]={name='pinType_Grappling_Bow_Pathfinder',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u24_grappletreasures.dds',k=1},
-	-- },
+	atlas = _a('ELSWEYR.dds'),
+	atlasW = 5,
+	atlasH = 1,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2463, 2534, 2619, 2621, 2620}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1369,7 +1489,7 @@ PinTypes[VOLENDRUNG] = {
 			local icon = '/esoui/art/miscellaneous/help_icon.dds'
 			local name = GetString(MAP_PINS_SI_VOLENDRUNG_SPAWN_LOCATION)
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
@@ -1377,17 +1497,14 @@ PinTypes[VOLENDRUNG] = {
 PinTypes[MARKARTH] = {
 	name = MAP_PINS_SI_MARKARTH,
 	labelIcon = '/esoui/art/treeicons/tutorial_indexicon_markarth_up.dds',
-	texture = '/esoui/art/treeicons/tutorial_indexicon_markarth_up.dds',
 	filterTooltip = _achievementTooltipBuilder({
 		[2927] = '/esoui/art/icons/achievement_u28_jump_flavor.dds',
 		[2851] = '/esoui/art/icons/achievement_u28_reach_flavor.dds',
 		[2964] = '/esoui/art/icons/ability_u26_vampire_infection_stage4.dds',
 	}),
-	-- [22]={section=true,name='pinType_Markarth',
-	-- 	[2927]={name='pinType_Red_Eagle\'s_Flight',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u28_jump_flavor.dds',k=1},
-	-- 	[2851]={name='pinType_Offerings_to_the_Old_Spirits',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u28_reach_flavor.dds',k=1},
-	-- 	[2964]={name='pinType_A_friend_in_deed',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/ability_u26_vampire_infection_stage4.dds',k=1},
-	-- },
+	atlas = _a('MARKARTH.dds'),
+	atlasW = 3,
+	atlasH = 1,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2927, 2851, 2964}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1437,11 +1554,9 @@ PinTypes[GREYMOOR] = {
 
 		return table.concat(temp, '\n')
 	end,
-	texture = '/esoui/art/treeicons/tutorial_indexicon_greymoor_up.dds',
-	-- [23]={section=true,name='pinType_Greymoor'
-	-- 	[2669]={name='pinType_Instrumental_Triumph',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/miscellaneous/help_icon.dds',k=1,def_texture='/esoui/art/icons/achievement_u26_skyrim_sounds_of_success.dds'},
-	-- 	[2759]={name='Mining_Sample_Collector',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/poi/poi_mine_compete.dds',k=1,def_texture='/esoui/art/icons/achievement_u26_skyrim_minerquest.dds'},
-	-- },
+	atlas = _a('GREYMOOR.dds'),  -- TODO: typo esoui/art/icons/poi/poi_mine_comp[e]te.dds, fix?
+	atlasW = 2,
+	atlasH = 1,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2669, 2759}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1452,9 +1567,8 @@ PinTypes[ANTIQUITIES] = {
 	labelIcon = '/esoui/art/icons/servicetooltipicons/servicetooltipicon_antiquities.dds',
 	texture = '/esoui/art/icons/servicetooltipicons/servicetooltipicon_antiquities.dds',
 	filterTooltip = zo_iconFormat('/esoui/art/icons/servicetooltipicons/servicetooltipicon_antiquities.dds', 24, 24)..GetString(MAP_PINS_SI_ANTIQUITY_LEADS),
-	size = 28,
+	size = 32,
 	maxDistance = 0.05,
-	level = 101,
 	panels = {PANEL_PVE},
 	getPins = function(self)
 		local map = _getFileName()
@@ -1485,7 +1599,7 @@ PinTypes[ANTIQUITIES] = {
 			local antiquityId = tag
 			local name = ZO_CachedStrFormat('<<C:1>>', GetAntiquityName(antiquityId))
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 	-- TODO: name = ZO_CachedStrFormat("<<C:1>>",GetAntiquityName(pinData[3]))
@@ -1502,17 +1616,9 @@ PinTypes[BLACKWOOD] = {
 		[3080] = '/esoui/art/icons/achievement_u30_flavor1.dds',
 		-- [74]   = '/esoui/art/miscellaneous/help_icon.dds',  -- TODO: ?
 	})..'\n'..zo_iconFormat('/esoui/art/miscellaneous/help_icon.dds', 24, 24)..' '..GetString(MAP_PINS_SI_RANDOM_ENCOUNTERS),  -- TODO: HAVE NOT EXPECTED THAT
-	-- texture = '/esoui/art/treeicons/tutorial_idexicon_blackwood_up.dds',
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-	-- [25]={section=true,name='pinType_Blackwood'
-	-- 	[3083]={name='pinType_Lost_in_Wilds',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u30_flavor4.dds',k=1},
-	-- 	[3081]={name='pinType_Bane_of_Sul-Xan',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u30_flavor2.dds',k=1},
-	-- 	[3082]={name='pinType_Most_Admired',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u30_rds.dds',k=1},
-	-- 	[74]={name='pinType_Random_Encounters',done=false,maxDistance=0.05,level=101,texture='/esoui/art/miscellaneous/help_icon.dds',k=1},
-	-- 	[3080]={name='pinType_Leyawiin_Master_Burglar',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u30_flavor1.dds',k=1},
-	-- },
+	atlas = _a('BLACKWOOD.dds'),
+	atlasW = 5,
+	atlasH = 1,
 	panels = {PANEL_PVE},
 	getPins = function(self)
 		local out = BLACKWOOD_GET_ACHIEVEMENT_PINS(self)
@@ -1551,7 +1657,7 @@ PinTypes[BLACKWOOD] = {
 				local icon = '/esoui/art/treeicons/tutorial_idexicon_blackwood_up.dds'
 				local name = GetString(MAP_PINS_SI_RANDOM_ENCOUNTER)
 
-				ShowInformationTooltip(icon, name)
+				ShowInInformationTooltip(icon, name)
 			end
 		end,
 	},
@@ -1569,16 +1675,9 @@ PinTypes[IMPERIAL_CITY] = {
 		[1270] = '/esoui/art/icons/achievement_ic_telvarscamp.dds',
 		[1272] = '/esoui/art/icons/achievement_ic_treasurescamp.dds',
 	}),
-	-- texture = '/esoui/art/compass/ava_imperialcity_neutral.dds',
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	atlas = _a('IMPERIAL_CITY.dds'),
+	atlasW = 2,
 	atlasH = 2,
-	-- [26]={section=true,name='pinType_Imperial_City'
-	-- 	[76]={name='pinType_IC_Bosses',done=false,maxDistance=0.05,level=101,texture='/esoui/art/icons/poi/poi_groupboss_incomplete.dds',k=1.25},
-	-- 	[77]={name='pinType_IC_Respawns',done=false,maxDistance=0.05,level=101,texture='/esoui/art/death/death_soulreservoir_icon.dds',k=1},
-	-- 	[1270]={name='pinType_Cunning_Scamp',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_ic_telvarscamp.dds',k=1},
-	-- 	[1272]={name='pinType_Trove_Scamp',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_ic_treasurescamp.dds',k=1},
-	-- },
 	panels = {PANEL_IC},
 	getPins = function(self)  -- TODO: function to chain pins (smth like providers to combine pin sources?)
 		local out = IC_GET_ACHIEVEMENT_PINS(self)
@@ -1599,6 +1698,7 @@ PinTypes[IMPERIAL_CITY] = {
 				y = pinDatum[2],
 				atlasIndex = 3,  -- 1 and 2 should be for achievements
 				tag = bossName,  -- TODO: it is in EN only now, can translate?
+				-- size = 30,  -- TODO: +size
 			}
 		end
 		-- spawns
@@ -1608,6 +1708,7 @@ PinTypes[IMPERIAL_CITY] = {
 				x = pinDatum[1],
 				y = pinDatum[2],
 				atlasIndex = 4,    -- 1 and 2 should be for achievements
+				-- tint/color = ...,  -- TODO: +colors
 			}
 		end
 
@@ -1625,7 +1726,7 @@ PinTypes[IMPERIAL_CITY] = {
 				local icon = '/esoui/art/icons/poi/poi_groupboss_incomplete.dds'
 				local name = tag
 
-				ShowInformationTooltip(icon, name)
+				ShowInInformationTooltip(icon, name)
 			else
 				-- TODO: it is default achievement route, if it will ever be refactored, do not forget about this one
 				PinTypes[UNDAUNTED].tooltip.creator(tag)
@@ -1668,11 +1769,7 @@ PinTypes[PORTALS] = {
 	texture = '/esoui/art/icons/poi/poi_portal_complete.dds',
 	maxDistance = 0.05,
 	level = 30,
-	size = 25.2,  -- TODO: 0.2?
-	-- TODO: different icons for different portals?
-	-- atlas = _t('dummy8x2.dds'),  -- TODO
-	-- atlasW = 8,
-	-- atlasH = 2,
+	size = 28,
 	panels = {PANEL_PVE},
 	getPins = function(self)
 		local map = _getFileName()
@@ -1700,7 +1797,7 @@ PinTypes[PORTALS] = {
 			local icon = '/esoui/art/icons/poi/poi_portal_complete.dds'
 			local name = PORTAL_NAMES[tag]
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
@@ -1714,16 +1811,9 @@ PinTypes[HIGH_ISLE] = {
 		[3299] = '/esoui/art/icons/achievement_u34_rds.dds',  -- '/esoui/art/miscellaneous/help_icon.dds'
 		[3295] = '/esoui/art/icons/achievement_u34_flavor1_lockbox.dds',  -- '/esoui/art/icons/servicetooltipicons/servicetooltipicon_bagvendor.dds'
 	}),
-	-- texture = '/esoui/art/treeicons/tutorial_idexicon_highisle_up.dds',
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	atlas = _a('HIGH_ISLE.dds'),
+	atlasW = 2,
 	atlasH = 2,
-	-- [28]={section=true,name='pinType_High_Isle'
-	-- 	[3298]={name='pinType_Seeker_of_the_Green',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u34_flavor4_druid.dds',k=1},
-	-- 	[3424]={name='pinType_No_Regrets',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/tutorial/gamepad/gp_icon_new.dds',k=1,def_texture='/esoui/art/icons/u34_flavor5_drunkedleap.dds'},
-	-- 	[3299]={name='pinType_Inventor_of_Adventure',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/miscellaneous/help_icon.dds',k=1,def_texture='/esoui/art/icons/achievement_u34_rds.dds'},
-	-- 	[3295]={name='pinType_Gonfalon_Bays_Master_Burglar',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/servicetooltipicons/servicetooltipicon_bagvendor.dds',k=1,def_texture='/esoui/art/icons/achievement_u34_flavor1_lockbox.dds'},
-	-- },
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3298, 3424, 3299, 3295}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1738,16 +1828,9 @@ PinTypes[FIRESONG] = {
 		[3504] = 'esoui/art/icons/achievement_u36_zone_flavor3.dds',
 		[3505] = 'esoui/art/icons/achievement_u36_zone_flavor4.dds',
 	}),
-	-- texture = '/esoui/art/treeicons/tutorial_idexicon_firesong_up.dds',
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	atlas = _a('FIRESONG.dds'),
+	atlasW = 2,
 	atlasH = 2,
-	-- [29]={section=true,name='pinType_Firesong'
-	-- 	[3502]={name='pinType_The_Best_of_Friends',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u36_zone_flavor1.dds',k=1},
-	-- 	[3503]={name='pinType_Ferret_the_Hunters',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u36_zone_flavor2.dds',k=1},
-	-- 	[3504]={name='pinType_Firestarter',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u36_zone_flavor3.dds',k=1},
-	-- 	[3505]={name='pinType_A_Joyous_Dance',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u36_zone_flavor4.dds',k=1},
-	-- },
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3502, 3503, 3504, 3505}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1762,16 +1845,9 @@ PinTypes[NECROM] = {
 		[3675] = '/esoui/art/icons/achievement_u38_flavor1.dds',
 		[3749] = '/esoui/art/icons/u38_slaughtered_apocrypha.dds',
 	}),
-	-- texture = '/esoui/art/treeicons/tutorial_idexicon_necrom_up.dds',
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
+	atlas = _a('NECROM.dds'),
+	atlasW = 2,
 	atlasH = 2,
-	-- [30]={section=true,name='pinType_Necrom'
-	-- 	[3678]={name='pinType_Syzygy',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u38_flavor4.dds',k=1},
-	-- 	[3677]={name='pinType_Tomes_of_Uknown_Color',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u38_flavor3.dds',k=1},
-	-- 	[3675]={name='pinType_Grave_Discoveries',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/achievement_u38_flavor1.dds',k=1},
-	-- 	[3749]={name='pinType_Slaughtered_by_Tentacles',done=false,ach=true,maxDistance=0.05,level=101,texture='/esoui/art/icons/u38_slaughtered_apocrypha.dds',k=1},
-	-- },
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3678, 3677, 3675, 3749}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1785,12 +1861,10 @@ PinTypes[GOLD_ROAD] = {
     	[4040] = '/esoui/art/icons/achievement_u42_rds.dds',
     	[4041] = '/esoui/art/icons/u42_wandering_world_boss.dds',
 	}),
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
-	size = 20,
+	atlas = _a('GOLD_ROAD.dds'),
+	atlasW = 3,
+	atlasH = 1,
 	maxDistance = 0.05,
-	level = 101,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3968, 4040, 4041}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1853,12 +1927,10 @@ PinTypes[SEASONS_OF_THE_WORM_CULT] = {
 		[4456] = 'esoui/art/icons/u48_zone_flavor2.dds',
 		[4457] = 'esoui/art/icons/u48_zone_flavor3.dds',
 	}),
-	atlas = _t('dummy8x2.dds'),  -- TODO
-	atlasW = 8,
-	atlasH = 2,
+	atlas = _a('SEASONS_OF_THE_WORM_CULT.dds'),
+	atlasW = 7,
+	atlasH = 1,
 	maxDistance = 0.05,
-	level = 101,
-	size = 20,
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({4432, 4433, 4434, 4435, 4455, 4456, 4457}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
@@ -1869,9 +1941,9 @@ PinTypes[DYNAMIC_ENCOUNTERS] = {
 	labelIcon = '/esoui/art/icons/mapkey/mapkey_dynamic_world_event.dds',
 	texture = '/esoui/art/icons/mapkey/mapkey_dynamic_world_event.dds',
 
-	size = 24,
 	maxDistance = 0.05,
 	level = 100,
+	size = 28,
 	panels = {PANEL_PVE},
 	getPins = function(self)
 		local map = _getFileName()
@@ -1896,7 +1968,7 @@ PinTypes[DYNAMIC_ENCOUNTERS] = {
 			local icon = '/esoui/art/icons/mapkey/mapkey_dynamic_world_event.dds'
 			local name = GetString(MAP_PINS_SI_DYNAMIC_ENCOUNTERS)
 
-			ShowInformationTooltip(icon, name)
+			ShowInInformationTooltip(icon, name)
 		end,
 	},
 }
@@ -1943,6 +2015,12 @@ function addon:Initialize()
 	-- 		end
 	-- 	end)
 	-- end, 250)
+
+	self.checkBoxPool = ZO_ControlPool:New('ZO_CheckButton', ZO_WorldMapFilters, 'CheckBox')  -- TODO: parent control - ZO_WorldMapInfo?
+
+	ZO_PostHook(ZO_WorldMapFilterPanel_Shared, 'AnchorControl', function()  -- TODO: temporary to make all custom filters appear after default
+		self:ReanchorActiveFilters()
+	end)
 
 	self:MakeFiltersScroll()
 	self:AddFilterControls()
@@ -2167,6 +2245,7 @@ function addon:AddFilterControls()
 	-- end
 
 	self.checkboxToType = {}
+	self.typeToCheckboxControl = {}
 
 	-- GAMEPAD_WORLD_MAP_FILTERS
 	-- TODO: reafactor
@@ -2175,10 +2254,9 @@ function addon:AddFilterControls()
         -- 	panel.checkBoxPool = ZO_ControlPool:New('ZO_CheckButton', panel.control, 'CheckBox')
     	-- end
 
-		local checkBox = panel.checkBoxPool:AcquireObject()
+		local checkBox = self.checkBoxPool:AcquireObject()
 		ZO_CheckButton_SetLabelText(checkBox, label)
 		ZO_CheckButton_SetToggleFunction(checkBox, callback)
-		panel:AnchorControl(checkBox)
 
 		self.checkboxToType[checkBox] = customType
 
@@ -2193,6 +2271,7 @@ function addon:AddFilterControls()
 			checkBox:SetHandler('OnMouseExit', ZO_Tooltips_HideTextTooltip)
 		end
 
+		self.typeToCheckboxControl[customType] = checkBox
 	end
 
 	local function onCheckboxChange(checkbox, checked)
@@ -2205,10 +2284,8 @@ function addon:AddFilterControls()
 	-- TODO: check if refactoring needed
 	for type, desc in ipairs(PinTypes) do
 		local label = self:GetPinTypeLabel(type)
-		df('Creating checkbox for id %d type, label: %s', type, label)
-		for _, panelName in ipairs(desc.panels) do
-			AddCheckBox(WORLD_MAP_FILTERS[panelName], type, label, onCheckboxChange)
-		end
+		-- df('Creating checkbox for id %d type, label: %s', type, label)
+		AddCheckBox(nil, type, label, onCheckboxChange)
 	end
 end
 
@@ -2240,44 +2317,34 @@ function addon:ReanchorActiveFilters()  -- TODO: rename
 		return
 	end
 
-	local scrollChildControl = panel.control:GetNamedChild('ContainerScrollChild')
-
-	-- TODO: not ideal, but it will work, implement something better?
-	local previousControl = scrollChildControl:GetChild(1)
-	local lastOriginalControlIndex = #panel.pinFilterCheckBoxes + #panel.pinFilterOptionComboBoxes
-	local maxBottom = 0
-	for i = 2, lastOriginalControlIndex do
-		local control = scrollChildControl:GetChild(i)
-		local bottom = control:GetBottom()
-		if bottom > maxBottom then
-			previousControl = control
-			maxBottom = bottom
-		end
-	end
-
+	local previousControl = panel.lastControl
 	local previousOffsetX = panel.lastOffsetX
-	for i = lastOriginalControlIndex+1, scrollChildControl:GetNumChildren() do
-		local control = scrollChildControl:GetChild(i)
 
-		-- TODO: decide implementation of hide/show
-		-- local type = self.checkboxToType[checkbox]
+	local panelScroll = panel.control:GetNamedChild('ContainerScrollChild')
 
-		-- if PinTypes[type].showOnlyFor then
-		-- 	if PinTypes[type].showOnlyFor[_getFileName()] then
-		-- 		checkbox:SetHidden(false)
-		-- 	else
-		-- 		checkbox:SetHidden(true)
-		-- 	end
-		-- end
+	for type = 1, #PinTypes do
+		local show = false
+		for i = 1, #PinTypes[type].panels do
+			local panelName = PinTypes[type].panels[i]
+			local panel_ = WORLD_MAP_FILTERS[panelName]
+			if panel_ == panel then
+				show = true
+				break
+			end
+		end
 
-		local isActive = self.activeFilters[control]
-		-- this implies that we should hide only inactive filter controls and show active AND all others (not owned by this addon)
-		if isActive or isActive == nil then
-			local offsetX = 0  -- all new checkboxes are at the same (0) offset
-			control:ClearAnchors()
-			control:SetAnchor(TOPLEFT, previousControl, BOTTOMLEFT, offsetX - previousOffsetX, 8)
+		local checkbox = self.typeToCheckboxControl[type]
+		local isActive = self.activeFilters[checkbox]
 
-			previousControl = control
+		show = show and isActive
+
+		checkbox:SetHidden(not show)
+		if show then
+			local offsetX = 0
+			checkbox:ClearAnchors()
+			checkbox:SetParent(panelScroll)  -- TODO: measure how long it takes
+			checkbox:SetAnchor(TOPLEFT, previousControl, BOTTOMLEFT, offsetX - previousOffsetX, 8)  -- TODO: offsetX - previousOffsetX
+			previousControl = checkbox
 			previousOffsetX = offsetX
 		end
 	end
@@ -2331,11 +2398,36 @@ function addon:AddPins(type_)
 	df('%s pins affected', tostring(pins and #pins))
 	if not pins then return end  -- early exit, no pins at all
 
-	local size = desc.size or DEFAULT_PIN_SIZE  -- TODO: * scale 
+	local size
+	local defaultSize = desc.size or DEFAULT_PIN_SIZE
 
 	for i = 1, #pins do
 		local pin = pins[i]
-		canvas:Add(pin.x, pin.y, 0, 0, size, size, pin.atlasIndex or 1, pin.tag)
+
+		local scale
+		if desc.getScale then
+			scale = desc.getScale(pin)
+		else
+			scale = pin.scale or desc.scale
+		end
+
+		if desc.getSize then
+			size = desc.getSize(pin)
+		end
+		size = size or defaultSize
+
+		local surface = canvas:Add(pin.x, pin.y, 0, 0, size, size, pin.atlasIndex or 1, pin.tag, scale or 1)  -- TODO: is scale required?
+
+		local tint
+		if desc.getTint then
+			tint = desc.getTint(pin)
+		else
+			tint = pin.tint or desc.tint
+		end
+
+		if tint then
+			surface:SetColor(tint:UnpackRGBA())
+		end
 	end
 
 	--[[
@@ -2408,14 +2500,12 @@ function addon:InitializeCanvas(pinType)
 		surface:AddTooltip(desc.tooltip)
 	end
 
-	if desc.level then
-		-- TODO: level is common for all pins, but in legacy they could have different levels potentially
-		-- TODO: have to see what pins are affected and what to do with that (likely not important at all) #draw_level
-		local composite = surface.composite
-		composite:SetDrawTier(DT_HIGH)
-		composite:SetDrawLayer(DL_CONTROLS)
-		composite:SetDrawLevel(desc.level)
-	end
+	local composite = surface.composite
+	composite:SetDrawTier(DT_HIGH)
+	composite:SetDrawLayer(DL_CONTROLS)
+	-- TODO: level is common for all pins, but in legacy they could have different levels potentially
+	-- TODO: have to see what pins are affected and what to do with that (likely not important at all) #draw_level
+	composite:SetDrawLevel(desc.level or DEFAULT_PIN_DRAW_LEVEL)
 end
 
 function addon:OnMapChanged()
