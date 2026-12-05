@@ -11,8 +11,11 @@ local function a()
         end
     end
 
-    GLOBAL_ALL_POI_TEXTURES = allPOITextures
     df('Last POI ID returning data is %d', lastPOIId)
+
+    ImpData1 = allPOITextures
+
+    return allPOITextures
 end
 
 GLOBAL_TEST_ALL_POI_TEXTURES = a
