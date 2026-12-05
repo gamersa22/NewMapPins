@@ -1,43 +1,58 @@
-MapPins_Localization = MapPins_Localization or {}
-MapPins_Localization["ua"] = {--provided by Astaro'I, Eric_m 1.89
-		Lake="Озеро",Foul="Стічні води",River="Річка",Salt="Морська вода",Oily="Масляниста",Mystic="Містична",Running="Проточна",--Water
-		--Portals
-		Portals="Портали",Celestial_Rifts="Небесні розколини",Dark_Fissures="Темні тріщини",Oblivion_Portals="Портали Облівіона",Shadow_Fissures="Тіньові тріщини",Lava_Lashers="Лавові жерла",Soul_Reaper="Жнець Душ",
-		--Filters
-		Delve_bosses="Боси западин",Delve_bosses_done="Боси западин (виконано)",
-		Skyshards="Небесні уламки",Skyshards_done="Небесні уламки (виконано)",
-		Lore_books="Книги знань",Lore_books_done="Книги знань (виконано)",
-		Treasure_Maps="Карти скарбів",Treasure_Chests="Скрині зі скарбами",
-		Unknown_POI="Невідома точка інтересу",
-		Undaunted="Безстрашні",
-		Orsinium="Орсініум",
-		Thieves_guild="Гільдія крадіїв",
-		Morrowind="Морровінд",
-		Summerset="Саммерсет",
-		Time_Rifts="Розриви часу",
-		Shrines="Святині",
-		Fishing_Nodes="Місце для рибалки",
-		Clockwork_City="Заводне місто",
-		Murkmire="Муркмайр",
-		Elsweyr="Ельсвейр",
-		Markarth="Маркарт",
-		Firesong="Вогняна пісня",
-		Volendrung="Волендранг",
-		Greymoor="Греймур",
-		Antiquities="Антикваріат",
-		Antiquity_Leads="Підказки антикваріату",
-		Blackwood="Блеквуд",
-		Imperial_City="Імперське місто",
-		IC_Bosses="Боси Імперського міста",
-		IC_Respawns="Точки відродження Імперського міста",
-		Cunning_Scamp="Хитрий скамп",
-		Trove_Scamp="Скамп скарбниця",
-		High_Isle="Високий Острів",
-		World_achievements="Світові досягнення",
-		Orsinium_world_event="Світові події Орсініума",
-		Summerset_world_event="Світові події Саммерсету",
-		Random_Encounters="Випадкові зустрічі",
-		Necrom="Некром",
-		Gold_Road="Золота дорога",
-		Seasons_of_the_Worm_Cult="Сезон культу черв'яка",
-		}
+local CSI = ZO_CreateStringId
+
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Озеро')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Стічні води')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'Річка')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Морська вода')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Масляниста')
+CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'Містична')
+CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Проточна')
+
+CSI('MAP_PINS_SI_PORTALS', 'Портали')
+CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'Небесні розколини')
+CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', 'Темні тріщини')
+CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', 'Портали Облівіона')
+CSI('MAP_PINS_SI_PORTAL_SHADOW_FISSURES', 'Тіньові тріщини')
+CSI('MAP_PINS_SI_PORTAL_LAVA_LASHERS', 'Лавові жерла')
+CSI('MAP_PINS_SI_PORTAL_SOUL_REAPER', 'Жнець Душ')
+
+CSI('MAP_PINS_SI_DELVE_BOSSES', 'Боси западин')
+CSI('MAP_PINS_SI_DELVE_BOSSES_DONE', 'Боси западин (виконано)')
+CSI('MAP_PINS_SI_SKYSHARDS', 'Небесні уламки')
+CSI('MAP_PINS_SI_SKYSHARDS_DONE', 'Небесні уламки (виконано)')
+CSI('MAP_PINS_SI_LOREBOOKS', 'Книги знань')
+CSI('MAP_PINS_SI_LOREBOOKS_DONE', 'Книги знань (виконано)')
+CSI('MAP_PINS_SI_TREASURE_MAPS', 'Карти скарбів')
+CSI('MAP_PINS_SI_TREASURE_CHESTS', 'Скрині зі скарбами')
+CSI('MAP_PINS_SI_UNKNOWN_POI', 'Невідома точка інтересу')
+CSI('MAP_PINS_SI_UNDAUNTED', 'Безстрашні')
+CSI('MAP_PINS_SI_ORSINIUM', 'Орсініум')
+CSI('MAP_PINS_SI_THIEVES_GUILD', 'Гільдія крадіїв')
+CSI('MAP_PINS_SI_MORROWIND', 'Морровінд')
+CSI('MAP_PINS_SI_SUMMERSET', 'Саммерсет')
+CSI('MAP_PINS_SI_TIME_RIFTS', 'Розриви часу')
+CSI('MAP_PINS_SI_SHRINES', 'Святині')
+CSI('MAP_PINS_SI_FISHING_NODES', 'Місце для рибалки')
+CSI('MAP_PINS_SI_CLOCKWORK_CITY', 'Заводне місто')
+CSI('MAP_PINS_SI_MURKMIRE', 'Муркмайр')
+CSI('MAP_PINS_SI_ELSWEYR', 'Ельсвейр')
+CSI('MAP_PINS_SI_MARKARTH', 'Маркарт')
+CSI('MAP_PINS_SI_FIRESONG', 'Вогняна пісня')
+CSI('MAP_PINS_SI_VOLENDRUNG', 'Волендранг')  -- TODO: added
+CSI('MAP_PINS_SI_GREYMOOR', 'Греймур')
+CSI('MAP_PINS_SI_ANTIQUITIES', 'Антикваріат')
+CSI('MAP_PINS_SI_ANTIQUITY_LEADS', 'Підказки антикваріату')
+CSI('MAP_PINS_SI_BLACKWOOD', 'Блеквуд')
+CSI('MAP_PINS_SI_IMPERIAL_CITY', 'Імперське місто')
+CSI('MAP_PINS_SI_IC_BOSSES', 'Боси Імперського міста')
+CSI('MAP_PINS_SI_IC_RESPAWNS', 'Точки відродження Імперського міста')
+CSI('MAP_PINS_SI_CUNNING_SCAMP', 'Хитрий скамп')
+CSI('MAP_PINS_SI_TROVE_SCAMP', 'Скамп скарбниця')
+CSI('MAP_PINS_SI_HIGH_ISLE', 'Високий Острів')
+CSI('MAP_PINS_SI_WORLD_ACHIEVEMENTS', 'Світові досягнення')
+CSI('MAP_PINS_SI_ORSINIUM_WORLD_EVENT', 'Світові події Орсініума')
+CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', 'Світові події Саммерсету')
+CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'Випадкові зустрічі')
+CSI('MAP_PINS_SI_NECROM', 'Некром')
+CSI('MAP_PINS_SI_GOLD_ROAD', 'Золота дорога')
+CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', 'Сезон культу черв\'яка')

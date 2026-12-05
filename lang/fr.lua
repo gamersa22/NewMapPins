@@ -1,44 +1,60 @@
-MapPins_Localization = MapPins_Localization or {}
-MapPins_Localization["fr"] = {
-		--Water
-		Lake="Lac",Foul="Sale",River="Rivière",Salt="Mer",Oily="Huile",Mystic="Mystique",Running="courante",
-		--Portals
-		Portals="Portails",Celestial_Rifts="Failles célestes",Dark_Fissures="Fissures noires",Oblivion_Portals="Portails d'Oblivion",Shadow_Fissures="Fissures d'ombres",Lava_Lashers="Fouetteurs de lave",Soul_Reaper="Faucheuse d'âme",
-		--Filters
-		Delve_bosses="Boss d'Antre",Delve_bosses_done="Boss d'Antre (fini)",
-		Skyshards="Éclats célestes",Skyshards_done="Éclats célestes (fini)",
-		Lore_books="Livres",Lore_books_done="Livres (fini)",
-		Treasure_Maps="Cartes au trésor",
-		Treasure_Chests="Coffres au trésor",
-		Unknown_POI="POI inconnu",
-		Undaunted="Les Indomptables",
-		Time_Rifts="Failles temporelles",
-		Shrines="Autels",
-		Fishing_Nodes="Trous de Pêche",
-		Volendrung="Volendrung",
-		Antiquities="Antiquités",Antiquity_Leads="Pistes d'antiquités",
-		Imperial_City="Cité impériale",IC_Bosses="Boss",IC_Respawns="Réapparitions",
-		Cunning_Scamp="Galopin rusé",Trove_Scamp="Galopin avare",
-		World_achievements="Succès Globaux",
-		Orsinium_world_event="Rencontres aléatoires",
-		Summerset_world_event="Rencontres aléatoires",
-		Random_Encounters="Rencontres aléatoires",
-		Dynamic_Encounters="Rencontres dynamiques",
-		
-		--DLC
-		Orsinium="Orsinium",
-		Thieves_guild="La Guilde des voleurs",
-		Morrowind="Morrowind",
-		Clockwork_City="La Cité mécanique",
-		Summerset="Le Couchant",	
-		Murkmire="Tourbevase",
-		Elsweyr="Elsweyr",
-		Greymoor="Greymoor",
-		Markarth="Markarth",	
-		Blackwood="Le Bois Noir",
-		High_Isle="L'Île Haute",
-		Firesong="Firesong",
-		Necrom="Necrom",
-		Gold_Road="Gold Road",
-		Seasons_of_the_Worm_Cult="Saisons Du Culte Du Ver",
-		}
+local CSI = ZO_CreateStringId
+
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Lac')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Sale')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'Rivière')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Mer')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Huile')
+CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'Mystique')
+CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'courante')
+
+CSI('MAP_PINS_SI_PORTALS', 'Portails')
+CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'Failles célestes')
+CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', 'Fissures noires')
+CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', 'Portails d\'Oblivion')
+CSI('MAP_PINS_SI_PORTAL_SHADOW_FISSURES', 'Fissures d\'ombres')
+CSI('MAP_PINS_SI_PORTAL_LAVA_LASHERS', 'Fouetteurs de lave')
+CSI('MAP_PINS_SI_PORTAL_SOUL_REAPER', 'Faucheuse d\'âme')
+
+CSI('MAP_PINS_SI_DELVE_BOSSES', 'Boss d\'Antre')
+CSI('MAP_PINS_SI_DELVE_BOSSES_DONE', 'Boss d\'Antre (fini)')
+CSI('MAP_PINS_SI_SKYSHARDS', 'Éclats célestes')
+CSI('MAP_PINS_SI_SKYSHARDS_DONE', 'Éclats célestes (fini)')
+CSI('MAP_PINS_SI_LOREBOOKS', 'Livres')
+CSI('MAP_PINS_SI_LOREBOOKS_DONE', 'Livres (fini)')
+CSI('MAP_PINS_SI_TREASURE_MAPS', 'Cartes au trésor')
+CSI('MAP_PINS_SI_TREASURE_CHESTS', 'Coffres au trésor')
+CSI('MAP_PINS_SI_UNKNOWN_POI', 'POI inconnu')
+CSI('MAP_PINS_SI_UNDAUNTED', 'Les Indomptables')
+CSI('MAP_PINS_SI_TIME_RIFTS', 'Failles temporelles')
+CSI('MAP_PINS_SI_SHRINES', 'Autels')
+CSI('MAP_PINS_SI_FISHING_NODES', 'Trous de Pêche')
+CSI('MAP_PINS_SI_VOLENDRUNG', 'Volendrung')  -- TODO: added
+CSI('MAP_PINS_SI_ANTIQUITIES', 'Antiquités')
+CSI('MAP_PINS_SI_ANTIQUITY_LEADS', 'Pistes d\'antiquités')
+CSI('MAP_PINS_SI_IMPERIAL_CITY', 'Cité impériale')
+CSI('MAP_PINS_SI_IC_BOSSES', 'Boss')
+CSI('MAP_PINS_SI_IC_RESPAWNS', 'Réapparitions')
+CSI('MAP_PINS_SI_CUNNING_SCAMP', 'Galopin rusé')
+CSI('MAP_PINS_SI_TROVE_SCAMP', 'Galopin avare')
+CSI('MAP_PINS_SI_WORLD_ACHIEVEMENTS', 'Succès Globaux')
+CSI('MAP_PINS_SI_ORSINIUM_WORLD_EVENT', 'Rencontres aléatoires')
+CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', 'Rencontres aléatoires')
+CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'Rencontres aléatoires')
+CSI('MAP_PINS_SI_DYNAMIC_ENCOUNTERS', 'Rencontres dynamiques')
+
+CSI('MAP_PINS_SI_ORSINIUM', 'Orsinium')
+CSI('MAP_PINS_SI_THIEVES_GUILD', 'La Guilde des voleurs')
+CSI('MAP_PINS_SI_MORROWIND', 'Morrowind')
+CSI('MAP_PINS_SI_CLOCKWORK_CITY', 'La Cité mécanique')
+CSI('MAP_PINS_SI_SUMMERSET', 'Le Couchant')
+CSI('MAP_PINS_SI_MURKMIRE', 'Tourbevase')
+CSI('MAP_PINS_SI_ELSWEYR', 'Elsweyr')
+CSI('MAP_PINS_SI_GREYMOOR', 'Greymoor')
+CSI('MAP_PINS_SI_MARKARTH', 'Markarth')
+CSI('MAP_PINS_SI_BLACKWOOD', 'Le Bois Noir')
+CSI('MAP_PINS_SI_HIGH_ISLE', 'L\'Île Haute')
+CSI('MAP_PINS_SI_FIRESONG', 'Firesong')
+CSI('MAP_PINS_SI_NECROM', 'Necrom')
+CSI('MAP_PINS_SI_GOLD_ROAD', 'Gold Road')
+CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', 'Saisons Du Culte Du Ver')

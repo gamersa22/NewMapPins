@@ -1,44 +1,60 @@
-MapPins_Localization = MapPins_Localization or {}
-MapPins_Localization["jp"] = {
-		--Water
-		Lake="湖",Foul="汚水",River="川",Salt="塩水",Oily="油",Mystic="秘術",Running="Running",
-		--Portals
-		Portals="ポータル",Celestial_Rifts="セレスティアルのリフトs",Dark_Fissures="闇の裂け目",Oblivion_Portals="オブリビオンのポータル",Shadow_Fissures="影の亀",Lava_Lashers="溶岩の管理者",Soul_Reaper="ソウルリーパー",
-		--Filters
-		Delve_bosses="洞窟ボスを",Delve_bosses_done="洞窟ボスを (完了)",
-		Skyshards="スカイシャード",Skyshards_done="スカイシャード (完了)",
-		Lore_books="歴史書",Lore_books_done="歴史書 (完了)",
-		Treasure_Maps="宝の地図",
-		Treasure_Chests="宝箱",
-		Unknown_POI="不明なポイ",
-		Undaunted="アンドーンテッド",
-		Time_Rifts="タイムクラック",
-		Shrines="神社",
-		Fishing_Nodes="釣りスポット",
-		Volendrung="ヴォレンドラング",
-		Antiquities="古遺物",Antiquity_Leads="アンティークの手がかり",
-		Imperial_City="帝都",IC_Bosses="上司",IC_Respawns="リスポーン",
-		Cunning_Scamp="狡猾なスキャンプ",Trove_Scamp="トローヴスキャンプ",
-		World_achievements="世界的な功績",
-		Orsinium_world_event="ランダムエンカウンター",
-		Summerset_world_event="ランダムエンカウンター",
-		Random_Encounters="ランダムエンカウンター",
-		Dynamic_Encounters="ダイナミックエンカウンター",
+local CSI = ZO_CreateStringId
 
-		--DLC
-		Orsinium="オルシニウム",
-		Thieves_guild="盗賊ギルド",
-		Morrowind="モロウウィンド",
-		Clockwork_City="クロックワーク・シティ",
-		Summerset="サマーセット",
-		Murkmire="マークマイア",
-		Elsweyr="エルスウェア",
-		Greymoor="グレイムーア",
-		Markarth="マルカルス",
-		Blackwood="ブラックウッド",
-		High_Isle="ハイ・アイル",
-		Firesong="ファイアソング",
-		Necrom="ネクロム",
-		Gold_Road="ゴールドロード",
-		Seasons_of_the_Worm_Cult="虫の教団の季節 パート2",			
-		}
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', '湖')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', '汚水')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', '川')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', '塩水')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', '油')
+CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', '秘術')
+CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Running')
+
+CSI('MAP_PINS_SI_PORTALS', 'ポータル')
+CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'セレスティアルのリフトs')
+CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', '闇の裂け目')
+CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', 'オブリビオンのポータル')
+CSI('MAP_PINS_SI_PORTAL_SHADOW_FISSURES', '影の亀')
+CSI('MAP_PINS_SI_PORTAL_LAVA_LASHERS', '溶岩の管理者')
+CSI('MAP_PINS_SI_PORTAL_SOUL_REAPER', 'ソウルリーパー')
+
+CSI('MAP_PINS_SI_DELVE_BOSSES', '洞窟ボスを')
+CSI('MAP_PINS_SI_DELVE_BOSSES_DONE', '洞窟ボスを (完了)')
+CSI('MAP_PINS_SI_SKYSHARDS', 'スカイシャード')
+CSI('MAP_PINS_SI_SKYSHARDS_DONE', 'スカイシャード (完了)')
+CSI('MAP_PINS_SI_LOREBOOKS', '歴史書')
+CSI('MAP_PINS_SI_LOREBOOKS_DONE', '歴史書 (完了)')
+CSI('MAP_PINS_SI_TREASURE_MAPS', '宝の地図')
+CSI('MAP_PINS_SI_TREASURE_CHESTS', '宝箱')
+CSI('MAP_PINS_SI_UNKNOWN_POI', '不明なポイ')
+CSI('MAP_PINS_SI_UNDAUNTED', 'アンドーンテッド')
+CSI('MAP_PINS_SI_TIME_RIFTS', 'タイムクラック')
+CSI('MAP_PINS_SI_SHRINES', '神社')
+CSI('MAP_PINS_SI_FISHING_NODES', '釣りスポット')
+CSI('MAP_PINS_SI_VOLENDRUNG', 'ヴォレンドラング')  -- TODO: added
+CSI('MAP_PINS_SI_ANTIQUITIES', '古遺物')
+CSI('MAP_PINS_SI_ANTIQUITY_LEADS', 'アンティークの手がかり')
+CSI('MAP_PINS_SI_IMPERIAL_CITY', '帝都')
+CSI('MAP_PINS_SI_IC_BOSSES', '上司')
+CSI('MAP_PINS_SI_IC_RESPAWNS', 'リスポーン')
+CSI('MAP_PINS_SI_CUNNING_SCAMP', '狡猾なスキャンプ')
+CSI('MAP_PINS_SI_TROVE_SCAMP', 'トローヴスキャンプ')
+CSI('MAP_PINS_SI_WORLD_ACHIEVEMENTS', '世界的な功績')
+CSI('MAP_PINS_SI_ORSINIUM_WORLD_EVENT', 'ランダムエンカウンター')
+CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', 'ランダムエンカウンター')
+CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'ランダムエンカウンター')
+CSI('MAP_PINS_SI_DYNAMIC_ENCOUNTERS', 'ダイナミックエンカウンター')
+
+CSI('MAP_PINS_SI_ORSINIUM', 'オルシニウム')
+CSI('MAP_PINS_SI_THIEVES_GUILD', '盗賊ギルド')
+CSI('MAP_PINS_SI_MORROWIND', 'モロウウィンド')
+CSI('MAP_PINS_SI_CLOCKWORK_CITY', 'クロックワーク・シティ')
+CSI('MAP_PINS_SI_SUMMERSET', 'サマーセット')
+CSI('MAP_PINS_SI_MURKMIRE', 'マークマイア')
+CSI('MAP_PINS_SI_ELSWEYR', 'エルスウェア')
+CSI('MAP_PINS_SI_GREYMOOR', 'グレイムーア')
+CSI('MAP_PINS_SI_MARKARTH', 'マルカルス')
+CSI('MAP_PINS_SI_BLACKWOOD', 'ブラックウッド')
+CSI('MAP_PINS_SI_HIGH_ISLE', 'ハイ・アイル')
+CSI('MAP_PINS_SI_FIRESONG', 'ファイアソング')
+CSI('MAP_PINS_SI_NECROM', 'ネクロム')
+CSI('MAP_PINS_SI_GOLD_ROAD', 'ゴールドロード')
+CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', '虫の教団の季節 パート2')

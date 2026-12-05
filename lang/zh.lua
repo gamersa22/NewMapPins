@@ -1,44 +1,60 @@
-MapPins_Localization = MapPins_Localization or {}
-MapPins_Localization["zh"] = {--provided by @ADGbehCFI 1.98
-		--Water
-		Lake="湖泊",Foul="脏水",River="河流",Salt="咸水",Oily="油污",Mystic="神秘",Running="Running",
-		--Portals
-		Portals="传送门",Celestial_Rifts="天界裂缝",Dark_Fissures="黑暗裂缝",Oblivion_Portals="湮灭传送门",Shadow_Fissures="阴影裂缝",Lava_Lashers="岩浆驯服者",Soul_Reaper="灵魂收割装置",
-		--Filters
-		Delve_bosses="世界BOSS",Delve_bosses_done="世界BOSS(已完成)",
-		Skyshards="天空碎片",Skyshards_done="天空碎片 (已完成)",
-		Lore_books="沙利多藏书",Lore_books_done="沙利多藏书(已完成)",
-		Treasure_Maps="调查报告",
-		Treasure_Chests="藏宝图",
-		Unknown_POI="未知地点",
-		Undaunted="无畏者",
-		Time_Rifts="时间裂缝",
-		Shrines="祭坛",
-		Fishing_Nodes="钓鱼节点",
-		Volendrung="沃伦神锤",
-		Antiquities="古物",Antiquity_Leads="考古线索",
-		Imperial_City="帝都",IC_Bosses="游荡恐怖",IC_Respawns="重生点",
-		Cunning_Scamp="狡诈小鬼",Trove_Scamp="宝藏小鬼",
-		World_achievements="世界成就",
-		Orsinium_world_event="奥辛纽姆赞助者",
-		Summerset_world_event="透过现象看本质",
-		Random_Encounters="随机遭遇",
-		Dynamic_Encounters="动态遭遇战",
-		
-		--DLC
-		Orsinium="奥辛纽姆",
-		Thieves_guild="盗贼公会",
-		Morrowind="晨风",
-		Clockwork_City="发条城",
-		Summerset="夏暮岛",
-		Murkmire="幽暗沼泽",
-		Elsweyr="艾斯维尔",
-		Greymoor="灰沼",
-		Markarth="马卡斯城",
-		Blackwood="黑木",
-		High_Isle="高岛",
-		Firesong="焱歌",
-		Necrom="死灵之地",
-		Gold_Road="黄金大道",
-		Seasons_of_the_Worm_Cult="蠕虫教的四季",
-		}
+local CSI = ZO_CreateStringId
+
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', '湖泊')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', '脏水')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', '河流')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', '咸水')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', '油污')
+CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', '神秘')
+CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Running')
+
+CSI('MAP_PINS_SI_PORTALS', '传送门')
+CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', '天界裂缝')
+CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', '黑暗裂缝')
+CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', '湮灭传送门')
+CSI('MAP_PINS_SI_PORTAL_SHADOW_FISSURES', '阴影裂缝')
+CSI('MAP_PINS_SI_PORTAL_LAVA_LASHERS', '岩浆驯服者')
+CSI('MAP_PINS_SI_PORTAL_SOUL_REAPER', '灵魂收割装置')
+
+CSI('MAP_PINS_SI_DELVE_BOSSES', '世界BOSS')
+CSI('MAP_PINS_SI_DELVE_BOSSES_DONE', '世界BOSS(已完成)')
+CSI('MAP_PINS_SI_SKYSHARDS', '天空碎片')
+CSI('MAP_PINS_SI_SKYSHARDS_DONE', '天空碎片 (已完成)')
+CSI('MAP_PINS_SI_LOREBOOKS', '沙利多藏书')
+CSI('MAP_PINS_SI_LOREBOOKS_DONE', '沙利多藏书(已完成)')
+CSI('MAP_PINS_SI_TREASURE_MAPS', '调查报告')
+CSI('MAP_PINS_SI_TREASURE_CHESTS', '藏宝图')
+CSI('MAP_PINS_SI_UNKNOWN_POI', '未知地点')
+CSI('MAP_PINS_SI_UNDAUNTED', '无畏者')
+CSI('MAP_PINS_SI_TIME_RIFTS', '时间裂缝')
+CSI('MAP_PINS_SI_SHRINES', '祭坛')
+CSI('MAP_PINS_SI_FISHING_NODES', '钓鱼节点')
+CSI('MAP_PINS_SI_VOLENDRUNG', '沃伦神锤')  -- TODO: added
+CSI('MAP_PINS_SI_ANTIQUITIES', '古物')
+CSI('MAP_PINS_SI_ANTIQUITY_LEADS', '考古线索')
+CSI('MAP_PINS_SI_IMPERIAL_CITY', '帝都')
+CSI('MAP_PINS_SI_IC_BOSSES', '游荡恐怖')
+CSI('MAP_PINS_SI_IC_RESPAWNS', '重生点')
+CSI('MAP_PINS_SI_CUNNING_SCAMP', '狡诈小鬼')
+CSI('MAP_PINS_SI_TROVE_SCAMP', '宝藏小鬼')
+CSI('MAP_PINS_SI_WORLD_ACHIEVEMENTS', '世界成就')
+CSI('MAP_PINS_SI_ORSINIUM_WORLD_EVENT', '奥辛纽姆赞助者')
+CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', '透过现象看本质')
+CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', '随机遭遇')
+CSI('MAP_PINS_SI_DYNAMIC_ENCOUNTERS', '动态遭遇战')
+
+CSI('MAP_PINS_SI_ORSINIUM', '奥辛纽姆')
+CSI('MAP_PINS_SI_THIEVES_GUILD', '盗贼公会')
+CSI('MAP_PINS_SI_MORROWIND', '晨风')
+CSI('MAP_PINS_SI_CLOCKWORK_CITY', '发条城')
+CSI('MAP_PINS_SI_SUMMERSET', '夏暮岛')
+CSI('MAP_PINS_SI_MURKMIRE', '幽暗沼泽')
+CSI('MAP_PINS_SI_ELSWEYR', '艾斯维尔')
+CSI('MAP_PINS_SI_GREYMOOR', '灰沼')
+CSI('MAP_PINS_SI_MARKARTH', '马卡斯城')
+CSI('MAP_PINS_SI_BLACKWOOD', '黑木')
+CSI('MAP_PINS_SI_HIGH_ISLE', '高岛')
+CSI('MAP_PINS_SI_FIRESONG', '焱歌')
+CSI('MAP_PINS_SI_NECROM', '死灵之地')
+CSI('MAP_PINS_SI_GOLD_ROAD', '黄金大道')
+CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', '蠕虫教的四季')

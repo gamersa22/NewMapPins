@@ -1,47 +1,60 @@
-MapPins_Localization = MapPins_Localization or {}
-MapPins_Localization["ru"] = {
-		--Water
-		Lake="озерная вода",Foul="сточная вода",River="речная вода",Salt="морская вода",Oily="маслянистая вода",Mystic="мистическая вода",Running="речная вода",
-		--Portals
-		Portals="Порталы",Celestial_Rifts="Небесные разломы",Dark_Fissures="Темные трещины",Oblivion_Portals="Порталы Обливиона",Shadow_Fissures="Теневые трещины",Lava_Lashers="Лавовые запруды",Soul_Reaper="Жнец Души",
-		--Filters
-		Delve_bosses="Босы подземелий",Delve_bosses_done="Босы подземелий (выполнено)",
-		Skyshards="Небесные осколки",Skyshards_done="Небесные осколки (выполнено)",
-		Lore_books="Книги",Lore_books_done="Книги (выполнено)",
-		Treasure_Maps="Карты сокровищ",
-		Treasure_Chests="Сундуки",
-		Unknown_POI="Неизведанные места",
-		Undaunted="Неустрашимые",
-		Time_Rifts="Временные бреши",
-		Shrines="Алтари",
-		Fishing_Nodes="Рыбалка",
-		Volendrung="Волендранг",
-		Antiquities="Древности", Antiquity_Leads="Подсказки древностей",
-		Imperial_City="Имперский город",
-		IC_Bosses="Босы",
-		IC_Respawns="Места возрождений",
-		Cunning_Scamp="Хитрые скампы",
-		Trove_Scamp="Рыщущие скампы",
-		World_achievements="Случайные встречи",
-		Orsinium_world_event="Случайные встречи",
-		Summerset_world_event="Случайные встречи",
-		Random_Encounters="Случайные встречи",
-		Dynamic_Encounters="Случайные события",
-		
-		--DLC
-		Orsinium="Орсиниум",
-		Thieves_guild="Гильдия воров",
-		Morrowind="Моровинд",
-		Clockwork_City="Заводной город",
-		Summerset="Саммерсет",
-		Murkmire="Мрачные Трясины",
-		Elsweyr="Эльсвейр",
-		Blackwood="Черный лес",
-		Markarth="Маркарт",
-		Greymoor="Западный скайрим",	
-		High_Isle="Высокий Остров",
-		Firesong="Пламенная песнь",
-		Necrom="Некром",
-		Gold_Road="Золотая дорога",
-		Seasons_of_the_Worm_Cult="Сезон культа червя",
-		}
+local CSI = ZO_CreateStringId
+
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'озерная вода')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'сточная вода')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'речная вода')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'морская вода')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'маслянистая вода')
+CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'мистическая вода')
+CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'речная вода')
+
+CSI('MAP_PINS_SI_PORTALS', 'Порталы')
+CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'Небесные разломы')
+CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', 'Темные трещины')
+CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', 'Порталы Обливиона')
+CSI('MAP_PINS_SI_PORTAL_SHADOW_FISSURES', 'Теневые трещины')
+CSI('MAP_PINS_SI_PORTAL_LAVA_LASHERS', 'Лавовые запруды')
+CSI('MAP_PINS_SI_PORTAL_SOUL_REAPER', 'Жнец Души')
+
+CSI('MAP_PINS_SI_DELVE_BOSSES', 'Босы подземелий')
+CSI('MAP_PINS_SI_DELVE_BOSSES_DONE', 'Босы подземелий (выполнено)')
+CSI('MAP_PINS_SI_SKYSHARDS', 'Небесные осколки')
+CSI('MAP_PINS_SI_SKYSHARDS_DONE', 'Небесные осколки (выполнено)')
+CSI('MAP_PINS_SI_LOREBOOKS', 'Книги')
+CSI('MAP_PINS_SI_LOREBOOKS_DONE', 'Книги (выполнено)')
+CSI('MAP_PINS_SI_TREASURE_MAPS', 'Карты сокровищ')
+CSI('MAP_PINS_SI_TREASURE_CHESTS', 'Сундуки')
+CSI('MAP_PINS_SI_UNKNOWN_POI', 'Неизведанные места')
+CSI('MAP_PINS_SI_UNDAUNTED', 'Неустрашимые')
+CSI('MAP_PINS_SI_TIME_RIFTS', 'Временные бреши')
+CSI('MAP_PINS_SI_SHRINES', 'Алтари')
+CSI('MAP_PINS_SI_FISHING_NODES', 'Рыбалка')
+CSI('MAP_PINS_SI_VOLENDRUNG', 'Волендранг')  -- TODO: added
+CSI('MAP_PINS_SI_ANTIQUITIES', 'Древности')
+CSI('MAP_PINS_SI_ANTIQUITY_LEADS', 'Подсказки древностей')
+CSI('MAP_PINS_SI_IMPERIAL_CITY', 'Имперский город')
+CSI('MAP_PINS_SI_IC_BOSSES', 'Босы')
+CSI('MAP_PINS_SI_IC_RESPAWNS', 'Места возрождений')
+CSI('MAP_PINS_SI_CUNNING_SCAMP', 'Хитрые скампы')
+CSI('MAP_PINS_SI_TROVE_SCAMP', 'Рыщущие скампы')
+CSI('MAP_PINS_SI_WORLD_ACHIEVEMENTS', 'Случайные встречи')
+CSI('MAP_PINS_SI_ORSINIUM_WORLD_EVENT', 'Случайные встречи')
+CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', 'Случайные встречи')
+CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'Случайные встречи')
+CSI('MAP_PINS_SI_DYNAMIC_ENCOUNTERS', 'Случайные события')
+
+CSI('MAP_PINS_SI_ORSINIUM', 'Орсиниум')
+CSI('MAP_PINS_SI_THIEVES_GUILD', 'Гильдия воров')
+CSI('MAP_PINS_SI_MORROWIND', 'Моровинд')
+CSI('MAP_PINS_SI_CLOCKWORK_CITY', 'Заводной город')
+CSI('MAP_PINS_SI_SUMMERSET', 'Саммерсет')
+CSI('MAP_PINS_SI_MURKMIRE', 'Мрачные Трясины')
+CSI('MAP_PINS_SI_ELSWEYR', 'Эльсвейр')
+CSI('MAP_PINS_SI_BLACKWOOD', 'Черный лес')
+CSI('MAP_PINS_SI_MARKARTH', 'Маркарт')
+CSI('MAP_PINS_SI_GREYMOOR', 'Западный скайрим')
+CSI('MAP_PINS_SI_HIGH_ISLE', 'Высокий Остров')
+CSI('MAP_PINS_SI_FIRESONG', 'Пламенная песнь')
+CSI('MAP_PINS_SI_NECROM', 'Некром')
+CSI('MAP_PINS_SI_GOLD_ROAD', 'Золотая дорога')
+CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', 'Сезон культа червя')
