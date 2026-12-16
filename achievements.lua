@@ -673,8 +673,6 @@ MP.ZoneAchievementAll={
     coldharbour = 19,
 }
 
-MP.AchievementItems={[1712]={},[1250]={},[2099]={},[1958]={},[2320]={},[2463]={},[2534]={},[2669]={},[2759]={}}
-
 -- TODO: small helping function, remove later
 local function achievementIdToMap()
     local mapping = {}

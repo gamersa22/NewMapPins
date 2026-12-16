@@ -13,13 +13,17 @@
 - [x] tooltip bug - hide when quickly mouse over something else
 - [x] localization
     - [ ] have to recheck, some translations are missing or in incorrect lang (ZH : Running)
-- [ ] console support
+- [x] console support
+- [x] compass support
+- [ ] tooltip issue - it hides slowly after map closed unlike vanilla map tooltips - instant hide synced with map
 - [ ] rework of data format
 - [ ] performance test points
 - [ ] async support
 - [ ] tooltip strings move out?
-- [ ] compass support
 - [ ] make pool actually work (acquire and free checkboxes)
 
 - [ ] is it OK to hide filter checkbox based on nil return from getPins?
 - [ ] rethink checkbox reanchoring (reuse default function?)
+- [ ] there is a rare bug with LibSurfaceTools with icon delay on map resize
+  - Appear ofter after reload UI and only for types enabled initially b4 reload, never saw it happen for types initially disabled
+  - LibSurfaceTools internale bug, will be fixed internally. Also can change initialization of maps so they would be only initialized after map opened (which also decreases lag on load slightly?)

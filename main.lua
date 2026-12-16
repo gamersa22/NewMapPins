@@ -1,3 +1,7 @@
+local DEBUG = HashString(GetDisplayName()) == 1558608849
+local df = DEBUG and df or function(...) end
+
+
 local ADDON_NAME = 'NewMapPins'
 local ADDON_VERSION = 'X'
 local EVENT_NAMESPACE = ADDON_NAME..'_EVENT_NAMESPACE'
@@ -22,23 +26,28 @@ local function GetCroppedAchievementInfo(id)
 end
 
 local function ShowInInformationTooltip(icon, name, ...)
+	local n = select('#', ...)
+
 	if IsInGamepadPreferredMode() then
-		error('Not implemented')
-		-- ZO_MapLocationTooltip_Gamepad:LayoutIconStringLine(ZO_MapLocationTooltip_Gamepad.tooltip, icon, zo_strformat("<<1>>", name), ZO_MapLocationTooltip_Gamepad.tooltip:GetStyle("mapLocationTooltipWayshrineHeader"))
-		-- if desc then
-		-- 	ZO_MapLocationTooltip_Gamepad:LayoutIconStringLine(ZO_MapLocationTooltip_Gamepad.tooltip, nil, zo_strformat("<<1>>", desc), ZO_MapLocationTooltip_Gamepad.tooltip:GetStyle("mapRecallCost"))
-		-- end
-		-- if desc1 then
-		-- 	ZO_MapLocationTooltip_Gamepad:LayoutIconStringLine(ZO_MapLocationTooltip_Gamepad.tooltip, nil, zo_strformat("<<1>>", desc1), ZO_MapLocationTooltip_Gamepad.tooltip:GetStyle("mapRecallCost"))
-		-- end
+		local tg = ZO_MapLocationTooltip_Gamepad
+		tg:LayoutIconStringLine(tg.tooltip, icon, zo_strformat('<<1>>', name), tg.tooltip:GetStyle('mapLocationTooltipWayshrineHeader'))
+
+		for i = 1, n do
+			local text = select(i, ...)
+			if text ~= nil then
+				tg:LayoutIconStringLine(tg.tooltip, nil, zo_strformat('<<1>>', text), tg.tooltip:GetStyle('mapRecallCost'))
+			end
+		end
 	else
 		-- InformationTooltip:AddLine(text, '', r, g, b, lineAnchor, modifyTextType, textAlignment, setToFullSize, minWidth, lineSpacing)
 		InformationTooltip:AddLine(zo_strformat('<<1>> <<2>>',zo_iconFormat(icon, 24, 24), name), 'ZoFontGameOutline', ZO_SELECTED_TEXT:UnpackRGB())
 
-		local texts = {...}
-		for i = 1, table.maxn(texts) do
-			ZO_Tooltip_AddDivider(InformationTooltip)
-			InformationTooltip:AddLine(zo_strformat('<<1>>', texts[i]), '', ZO_HIGHLIGHT_TEXT:UnpackRGB())
+		for i = 1, n do
+			local text = select(i, ...)
+			if text ~= nil then
+				ZO_Tooltip_AddDivider(InformationTooltip)
+				InformationTooltip:AddLine(zo_strformat('<<1>>', text), '', ZO_HIGHLIGHT_TEXT:UnpackRGB())
+			end
 		end
 	end
 end
@@ -78,7 +87,7 @@ local DEFAULTS = {
     [18] = false,
     [19] = false,
     [21] = true,
-    TimeBreachClosed = {},
+    closedTimeBreaches = {},
     Show = {},
     ColorLore = false,
     AllFish = false
@@ -86,6 +95,10 @@ local DEFAULTS = {
 
 local DEFAULTS_GLOBAL = {
     pinsize = 20,
+	userPins = {
+		thievesTroves = {},
+		chests = {}
+	},
 }
 
 local DEFAULT_PIN_SIZE = 24
@@ -145,7 +158,7 @@ local PANEL_IC = 'imperialPvPPanel'
 
 local DUMMY_ITEM_LINK = '|H1:item:%d:359:50:0:0:0:0:0:0:0:0:0:0:0:0:1:0:0:0:10000:0|h|h'
 
-
+local addon = {}
 local PinTypes = {}
 
 PinTypes[DELVE_BOSSES] = {
@@ -184,7 +197,6 @@ PinTypes[DELVE_BOSSES] = {
 		-- TODO: legacy ZOS way of doing this is kinda fragile and disconnect between tooltip and creator is possible :/
 		tooltip = ZO_MAP_TOOLTIP_MODE.INFORMATION,
 		creator = function(tag)
-			df('test test')
 			local name, description, points, icon, completed, date, time = GetAchievementInfo(tag[1])
 
 			local text1, text2
@@ -423,6 +435,9 @@ PinTypes[LOREBOOKS] = {
 			ShowInInformationTooltip(icon, name)
 		end,
 	},
+	compassTextures = {
+		_t('Lorebook_1.dds')
+	},
 }
 
 -- PinTypes_[LOREBOOKS_DONE] = {
@@ -451,6 +466,8 @@ local TREASURE_MAP_TEXTURES = {
 -- 	-- ...
 -- }
 
+local TREASURE_MAPS_SPECIAL_TINT = ZO_ColorDef:New(1, .3, .3, 1)
+local treasureMapsLastMap
 PinTypes[TREASURE_MAPS] = {
 	name = MAP_PINS_SI_TREASURE_MAPS,
 	labelIcon = _t('Treasure_1.dds'),
@@ -475,6 +492,8 @@ PinTypes[TREASURE_MAPS] = {
 			end
 		end
 
+		local youCanFind = {}
+
 		local out = {}
 		for i = 1, #pinData do
 			local pinDatum = pinData[i]
@@ -483,9 +502,11 @@ PinTypes[TREASURE_MAPS] = {
 			local itemData = backpackTrophies[itemId]
 			if itemData then
 				local atlasIndex = 1  -- TODO: 1 is never used?
+				local tint
 				if someIdentifier then
 					if type(someIdentifier) == 'string' then
 						atlasIndex = TREASURE_MAP_TEXTURES[someIdentifier]
+						tint = TREASURE_MAPS_SPECIAL_TINT  -- tested with Glenmoril Wyrd Treasure Map: Malabar Tor
 					else
 						atlasIndex = itemData.stackCount > 1 and 4 or 3
 					end
@@ -495,15 +516,22 @@ PinTypes[TREASURE_MAPS] = {
 
 				if not atlasIndex then error('No texture selected') end
 
-				-- TODO: tint
-
 				out[#out+1] = {
 					x = pinDatum[1],
 					y = pinDatum[2],
 					atlasIndex = atlasIndex,
 					tag = {itemId, atlasIndex},
+					tint = tint,
 				}
+
+				youCanFind[#youCanFind+1] = itemData.name
 			end
+		end
+
+		-- TODO: default implementation only showed one item. This is kinda spammy tho, switch to turn off?
+		if addon.activeTypes[TREASURE_MAPS] and treasureMapsLastMap ~= map and #youCanFind > 0 then
+			treasureMapsLastMap = map
+			df('In this zone you can find: \n- %s', table.concat(youCanFind, '\n- '))
 		end
 
 		return out
@@ -524,9 +552,30 @@ PinTypes[TREASURE_MAPS] = {
 			ShowInInformationTooltip(icon, name)
 		end,
 	},
+	compassTextures = {
+	    _t('Treasure_1.dds'),
+		_t('Treasure_2.dds'),
+		_t('Treasure_3.dds'),
+		_t('Treasure_4.dds'),
+		'esoui/art/icons/gear_reach_staff_c.dds',
+		'esoui/art/icons/gear_reach_2hsword_c.dds',
+		'esoui/art/icons/gear_reach_bow_c.dds',
+		'esoui/art/icons/gear_reach_1haxe_c.dds',
+		'esoui/art/icons/gear_reach_shield_c.dds',
+		'esoui/art/icons/gear_reach_2haxe_c.dds',
+		'esoui/art/icons/gear_reach_dagger_c.dds',
+		'esoui/art/icons/gear_reach_1hhammer_c.dds',
+		'esoui/art/icons/gear_reach_1hsword_c.dds',
+		'esoui/art/icons/gear_reach_2hhammer_c.dds',
+	},
 }
 
+local function _isAbilityUnlocked(abilityId)
+	return select(6, GetSkillAbilityInfo(GetSpecificSkillAbilityKeysByAbilityId(abilityId)))
+end
+
 local TINT_TREASURE_CHEST_2_TYPE = ZO_ColorDef:New(.6, .6, 1, .8)
+local TINT_TREASURE_CHEST_USER_DISCOREVED = ZO_ColorDef:New(.4, 1, .4, .8)
 PinTypes[TREASURE_CHESTS] = {
 	name = MAP_PINS_SI_TREASURE_CHESTS,
 	labelIcon = _t('Chest_1.dds'),
@@ -542,42 +591,54 @@ PinTypes[TREASURE_CHESTS] = {
 	getPins = function(self)
 		local map = _getFileName()
 		local data = MP['Chests'][map]
+		local userData = addon.userPins.chests[map]
 
-		if not data then return end  -- TODO: add diagnostic warn
+		if not data and not userData then return end  -- TODO: add diagnostic warn
 
-		local px, py = GetMapPlayerPosition('player')  -- TODO
-		local k = GetMapContentType() == MAP_CONTENT_DUNGEON and 4 or 1  -- TODO
+		local px, py = GetMapPlayerPosition('player')
+		local k = GetMapContentType() == MAP_CONTENT_DUNGEON and 4 or 1
 
-		-- TODO: move outside
-		local function isAbilityUnlocked(abilityId)
-			return select(6, GetSkillAbilityInfo(GetSpecificSkillAbilityKeysByAbilityId(abilityId)))
-		end
-		local findersKeepersUnlocked = isAbilityUnlocked(74580)
-
+		local findersKeepersUnlocked = _isAbilityUnlocked(74580)
 		local chestTypesToDraw = findersKeepersUnlocked and 2 or 1
 
 		local out = {}
-		for chestType = 1, chestTypesToDraw do
-			local coords = data[chestType]
 
-			if coords then
-				for i = 1, #coords do
-					local pinDatum = coords[i]
-					local x, y = pinDatum[1], pinDatum[2]
-					if abs(x - px) < 0.08 * k and abs(y - py) < 0.08 * k then  -- TODO: how this updates?
-						out[#out+1] = {
-							x = pinDatum[1],
-							y = pinDatum[2],
-							atlasIndex = 1,
-							tint = (chestType == 2) and TINT_TREASURE_CHEST_2_TYPE
-						}
-					end
+		local function _addClosestOnly(coords, atlasIndex, tint)
+			for i = 1, #coords do
+				local pinDatum = coords[i]
+				local x, y = pinDatum[1], pinDatum[2]
+				if abs(x - px) < 0.08 * k and abs(y - py) < 0.08 * k then
+					out[#out+1] = {
+						x = pinDatum[1],
+						y = pinDatum[2],
+						atlasIndex = atlasIndex,
+						tint = tint
+					}
 				end
 			end
 		end
 
+		if data then
+			for chestType = 1, chestTypesToDraw do
+				local coords = data[chestType]
+
+				if coords then
+					local tint = (chestType == 2) and TINT_TREASURE_CHEST_2_TYPE
+					_addClosestOnly(coords, 1, tint)
+				end
+			end
+		end
+
+		if userData then
+			_addClosestOnly(userData, 2, TINT_TREASURE_CHEST_USER_DISCOREVED)
+		end
+
 		return out
 	end,
+	compassTextures = {
+		_t('Chest_1.dds'),
+		_t('Chest_2.dds'),
+	},
 	--[[
 	tooltip = {
 		-- TODO: legacy ZOS way of doing this is kinda fragile and disconnect between tooltip and creator is possible :/
@@ -591,35 +652,6 @@ PinTypes[TREASURE_CHESTS] = {
 		end,
 	},
 	--]]
-
-	-- TODO tint, CustomPins
-	-- if mapData then
-	-- 	local FindersKeepers=IsAbilityUnlocked(74580)
-	-- 	for chType, chData in pairs(mapData) do
-	-- 		for chest, pinData in pairs(chData) do
-	-- 			if math.abs(pinData[1]-x)<ChestsRange*mult and math.abs(pinData[2]-y)<ChestsRange*mult then
-	-- 				if chType==2 and FindersKeepers then
-	-- 					CustomPins[i].tint=ZO_ColorDef:New(.6,.6,1,.8)
-	-- 					PinManager:CreatePin(id,{i,pinData[1], pinData[2]},pinData[1],pinData[2])
-	-- 				elseif chType==1 then
-	-- 					CustomPins[i].tint=ZO_ColorDef:New(1,1,1,.8)
-	-- 					PinManager:CreatePin(id,{i,pinData[1], pinData[2]},pinData[1],pinData[2])
-	-- 				end
-	-- 			end
-	-- 		end
-	-- 	end
-	-- 	CustomPins[i].tint=ZO_ColorDef:New(1,1,1,.8)
-	-- end
-	-- mapData=CustomChestData[subzone]
-	-- if mapData then
-	-- 	CustomPins[i].tint=ZO_ColorDef:New(.4,1,.4,.8)
-	-- 	for chest, pinData in pairs(mapData) do
-	-- 		if math.abs(pinData[1]-x)<ChestsRange*mult and math.abs(pinData[2]-y)<ChestsRange*mult then
-	-- 			PinManager:CreatePin(id,{i,pinData[1], pinData[2]},pinData[1],pinData[2])
-	-- 		end
-	-- 	end
-	-- 	CustomPins[i].tint=ZO_ColorDef:New(1,1,1,.8)
-	-- end
 }
 
 local UNKNOWN_POI_FILTER_TOOLTIP_TEXT = zo_iconFormat('/esoui/art/icons/poi/poi_areaofinterest_incomplete.dds', 24, 24)..' '..GetString(SI_GAMEPAD_PLAYER_PROGERSS_BAR_UNKNOWN_ZONE)..'\n'  -- Unknown POI
@@ -793,7 +825,7 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 					-- check if data is missing
 					if extras == 1 or extras == 2 then
 						if not data or not data[poiIndex] then
-							extras = nil
+							extras = nil  -- TODO: data and data[poiIndex] better?
 						end
 					end
 
@@ -802,7 +834,7 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 						out[#out+1] = {
 							x = normalizedX,
 							y = normalizedY,
-							atlasIndex = UNKNOWN_POI_ATLAS[icon],  -- TODO
+							atlasIndex = UNKNOWN_POI_ATLAS[icon],
 							tag = {zoneIndex, poiIndex, extras, data[poiIndex]},
 						}
 						-- TODO: size thing is weird
@@ -832,7 +864,7 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 				name, text = GetSetDescription(data)
 			end
 
-			df('Mouse over unkonwn POI: %s', name)
+			-- df('Mouse over unkonwn POI: %s', name)
 
 			ShowInInformationTooltip(icon, name, text)
 		end,
@@ -867,8 +899,7 @@ local function AchievementHandler(achievements)
 						end
 					end
 
-					-- TODO: v move out, this must be filled on inventory change or full invventory scan
-					local achievementItems = MP.AchievementItems
+					local achievementItems = addon.achievementItems
 
 					local haveItem = (achievementItems[achievementId]
 										and achievementItems[achievementId][criterionIndex]) and true or false
@@ -933,6 +964,11 @@ PinTypes[UNDAUNTED] = {
 
 			ShowInInformationTooltip(icon, name, text)
 		end,
+	},
+	achievements = {704, 1082},
+	compassTextures = {
+		'/esoui/art/icons/crafting_beer_003.dds',
+		'/esoui/art/icons/ability_warrior_007.dds',
 	},
 }
 
@@ -1054,6 +1090,12 @@ PinTypes[WORLD_ACHIEVEMENTS] = {
 			end
 		end,
 	},
+	achievements = {872, 873, 716},
+	compassTextures = {
+		'/esoui/art/icons/achievement_066.dds',
+		'/esoui/art/miscellaneous/help_icon.dds',
+		'/esoui/art/icons/ability_healer_017.dds',
+	},
 }
 
 PinTypes[ORSINIUM] = {
@@ -1072,6 +1114,12 @@ PinTypes[ORSINIUM] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1247, 1316, 1250}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {1247, 1316, 1250},
+	compassTextures = {
+		'/esoui/art/icons/achievement_wrothgar_010.dds',
+		'/esoui/art/icons/achievement_wrothgar_024.dds',
+		'/esoui/art/icons/achievement_wrothgar_008.dds',
+	},
 
 	-- showOnlyFor = {
 	-- 	["argentmine2_base"] = true,
@@ -1125,8 +1173,7 @@ PinTypes[THIEVES_GUILD] = {
 				end
 			end
 
-			-- TODO: v move out, this must be filled on inventory change or full invventory scan
-			local achievementItems = MP.AchievementItems
+			local achievementItems = addon.achievementItems
 
 			local haveItem = (achievementItems[achievementId]
 								and achievementItems[achievementId][criterionIndex]) and true or false
@@ -1154,6 +1201,11 @@ PinTypes[THIEVES_GUILD] = {
 		return out
 	end,
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip  -- TODO: special case for 1383?
+	achievements = {1349, 1383, 1379, 1380, 1381, 1382},  -- 1379..1382 -> A Cutpurse Above Achievement
+	compassTextures = {
+		'/esoui/art/icons/perks_theives_guild_004.dds',
+		'/esoui/art/icons/achievement_thievesguild_044.dds',
+	},
 }
 
 local MORROWIND_TINTS = {ZO_ColorDef:New(.8,.8,.8,.8)}
@@ -1177,6 +1229,12 @@ PinTypes[MORROWIND] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1824, 1712, 1827}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {1824, 1712, 1827},
+	compassTextures = {
+		_t('Scroll_1.dds'),
+		'/esoui/art/icons/poi/poi_crypt_incomplete.dds',
+		'/esoui/art/icons/achievement_vvardenfel_032.dds',
+	},
 
 	-- showOnlyFor = {
 	-- 	["balmora_base"] = true,
@@ -1208,12 +1266,36 @@ PinTypes[SUMMERSET] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2099, 2211, 2171}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {2099, 2211, 2171},
+	compassTextures = {
+		'/esoui/art/icons/quest_strosmkai_open_treasure_chest.dds',
+		'/esoui/art/icons/crafting_stoneware_bottle_003.dds',
+		'/esoui/art/miscellaneous/help_icon.dds',
+	},
 
 	-- showOnlyFor = {
 	-- 	['summerset_base'] = true,
 	-- 	['shimmerene_base'] = true,
 	-- },
 }
+
+local PSIJIC_PASSIVE_SKILL_ID = 103793
+local function _getPsijicRank()
+	local skillType, skillLineIndex = GetSpecificSkillAbilityKeysByAbilityId(PSIJIC_PASSIVE_SKILL_ID)
+	local rank, isAdvised, isActive, isDiscovered, isAccountSkill, isInTraining, isClassMastery = GetSkillLineDynamicInfo(skillType, skillLineIndex)
+	return rank
+end
+
+local function _getPsijicXP()
+	local skillType, skillLineIndex = GetSpecificSkillAbilityKeysByAbilityId(PSIJIC_PASSIVE_SKILL_ID)
+	local lastRankXP,nextRankXP, currentXP = GetSkillLineXPInfo(skillType, skillLineIndex)
+	return lastRankXP
+end
+
+-- TODO: PSIJIC V2
+-- local QUESTS = {
+-- 	[6172] = 1,
+-- }
 
 PinTypes[TIME_RIFTS] = {
 	name = MAP_PINS_SI_TIME_RIFTS,
@@ -1230,16 +1312,22 @@ PinTypes[TIME_RIFTS] = {
 
 		local out = {}
 
-		local PSIJIC_SKILL_LINE_INDEX = 4  -- TODO: move out
-		local rank, isAdvised, isActive, isDiscovered, isAccountSkill, isInTraining, isClassMastery = GetSkillLineDynamicInfo(SKILL_TYPE_GUILD, PSIJIC_SKILL_LINE_INDEX)
-		-- local num = 1
+		-- local psijicRank = _getPsijicRank()
+		local psijicRank = _getPsijicXP() / 10 + 2
+		-- local psijicQuestJournalIndex = 14  -- TODO: PSIJIC V2
 
 		local function isTimeBreachClosed(mapName, index)  -- TODO: move out
-			return self.sv.TimeBreachClosed[mapName] and self.sv.TimeBreachClosed[mapName][index]
+			return addon.closedTimeBreaches[mapName] and addon.closedTimeBreaches[mapName][index]
 		end
 
+		-- local function isTimeBreachClosedV2(step, condition)  -- TODO: move out
+		-- 	local conditionText, current, max, isFailCondition, isComplete = GetJournalQuestConditionInfo(psijicQuestJournalIndex, step, condition, false)
+		-- 	return current == max
+		-- end
+
 		for index, pinDatum in ipairs(data) do
-			if pinDatum[3] == rank and not isTimeBreachClosed(map, index) then
+			-- local step, condition = pinDatum[4], pinDatum[5]  -- TODO: PSIJIC V2
+			if pinDatum[3] == psijicRank and not isTimeBreachClosed(map, index) then
 				out[#out+1] = {
 					x = pinDatum[1],
 					y = pinDatum[2],
@@ -1260,6 +1348,9 @@ PinTypes[TIME_RIFTS] = {
 
 			ShowInInformationTooltip(icon, name)
 		end,
+	},
+	compassTextures = {
+		_t('Treasure_1-2.dds'),
 	},
 }
 
@@ -1299,33 +1390,46 @@ PinTypes[SHRINES] = {
 	end
 }
 
--- TODO: refactor completely
--- TODO: localization
 local FISHING_NODE_TYPE = {
-	['Lake']	= 1,
-	['Foul']	= 2,
-	['River']	= 3,
-	['Salt']	= 4,
-	['Oily']	= 5,
-	['Mystic']	= 6,
-	['Running']	= 7,
-	['Saltwater'] = 8,
+	[GetString(MAP_PINS_SI_FISHING_NODE_FOUL):lower()]	  	= 1,
+	[GetString(MAP_PINS_SI_FISHING_NODE_RIVER):lower()]	  	= 2,
+	[GetString(MAP_PINS_SI_FISHING_NODE_SALT):lower()]	  	= 3,
+	[GetString(MAP_PINS_SI_FISHING_NODE_LAKE):lower()]	  	= 4,
+	[GetString(MAP_PINS_SI_FISHING_NODE_OILY):lower()]	  	= 5,
+	[GetString(MAP_PINS_SI_FISHING_NODE_MYSTIC):lower()]	= 6,
+	[GetString(MAP_PINS_SI_FISHING_NODE_RUNNING):lower()]	= 7,
+	-- [GetString(MAP_PINS_SI_FISHING_NODE_SALTWATER):lower()] = 8,
 }
 
 local FISHING_BUCKET = {
-	[1] = 2,		   		   -- Lake
-	[2] = 1, [5] = 1,  		   -- Oily = Foul
-	[3] = 3, [7] = 3,  		   -- Running = River
-	[4] = 4, [6] = 4, [8] = 4  -- Mystic = Salt = Saltwater
+	[1] = 1, [5] = 1,  		    -- Oily = Foul
+	[2] = 2, [7] = 2,  		    -- Running = River
+	[3] = 3, [6] = 3,  -- [8] = 3,  -- Mystic = Salt = Saltwater
+	[4] = 4,		   		    -- Lake
 }
 
+-- TODO: french, Solstice -> vanilla does not work it seems
 local function GetFishingNodeTypesLeftForAchievement(achievementId)
+	-- df('Fishing achievementId: %d', achievementId)
+
 	local buckets = {false, false, false, false}
 	-- local total = {Lake = 0, Foul = 0, River = 0, Salt = 0, Oily = 0, Mystic = 0, Running = 0}
 	for criterionIndex = 1, GetAchievementNumCriteria(achievementId) do
 		local description, numCompleted, numRequired = GetAchievementCriterion(achievementId, criterionIndex)
-		local waterName = string.match(description, '%(([^%(%)]+)%)$')
-		local waterType = FISHING_NODE_TYPE[waterName]
+		-- local waterName = string.match(description:lower(), '%(([^%(%)]+)%)$')  -- TODO: better way
+		-- local waterType = FISHING_NODE_TYPE[waterName]
+		-- df('Criterion index: %d, description: %s, extracted name: %s, type: %s', criterionIndex, description, waterName, tostring(waterType))
+
+		local waterType
+
+		for waterName, waterType_ in pairs(FISHING_NODE_TYPE) do
+			if string.match(description:lower(), waterName) then
+				waterType = waterType_
+				break
+			end
+		end
+		-- df('Criterion index: %d, description: %s, type: %s', criterionIndex, description, tostring(waterType))
+
 		local bucket = FISHING_BUCKET[waterType]
 
 		if numCompleted < numRequired then
@@ -1339,11 +1443,6 @@ local function GetFishingNodeTypesLeftForAchievement(achievementId)
 		-- 	local waterType = string.match(description, '%(([^%(%)]+)%)$')
 		-- end
 	end
-	-- total.Salt = total.Salt + total.Mystic
-	-- total.Foul = total.Foul + total.Oily
-	-- total.River = total.River + total.Running
-
-	-- return {[1] = total.Foul > 0, [2] = total.River > 0, [3] = total.Salt > 0, [4] = total.Lake > 0}
 	return buckets
 end
 
@@ -1370,30 +1469,55 @@ PinTypes[FISHING_NODES] = {
 	panels = {PANEL_PVE, PANEL_PVP, PANEL_IC},
 	getPins = function(self)
 		local map = _getFileName()
-		local data = MP['FishingNodes'][map]
 
-		if not data then return end  -- TODO: add diagnostic warn
+		-- df('Map: %s', map)
 
-		local nodesToShow
-		if self.sv.AllFish then
-			nodesToShow = {true, true, true, true}
+		local mapsToProcess  -- TODO: kinda meh
+		if map == 'u48_overland_base' then
+			mapsToProcess = {'u48_overland_base_east', 'u48_overland_base_west'}
+			-- df('Solstice detected')
 		else
-			-- TODO: meh #town_zone_legacy_fix
-			local achievementId = MP.FishingZones[map] or MP.FishingZones[GetCurrentMapZoneIndex()]
-			if not achievementId then return end
-
-			nodesToShow = GetFishingNodeTypesLeftForAchievement(achievementId)    -- TODO: check it works correctly
+			mapsToProcess = {map}
 		end
 
+		local dataExists = false
+		for i = 1, #mapsToProcess do
+			if MP.FishingNodes[mapsToProcess[i]] then
+				dataExists = true
+				break
+			end
+		end
+
+		if not dataExists then return end  -- TODO: add diagnostic warn
+
 		local out = {}
-		for index, pinDatum in ipairs(data) do
-			local fishingNodeType = pinDatum[3]
-			if nodesToShow[fishingNodeType] then
-				out[#out+1] = {
-					x = pinDatum[1],
-					y = pinDatum[2],
-					atlasIndex = fishingNodeType,
-				}
+		for i = 1, #mapsToProcess do
+			local nodesToShow
+			if self.sv.AllFish then
+				nodesToShow = {true, true, true, true}
+			else
+				-- TODO: meh #town_zone_legacy_fix
+				local achievementId = MP.FishingZones[mapsToProcess[i]] or MP.FishingZones[GetCurrentMapZoneIndex()]
+				if not achievementId then return end
+
+				nodesToShow = GetFishingNodeTypesLeftForAchievement(achievementId)    -- TODO: check it works correctly
+			end
+
+			-- df('Fishing nodes to show in %s:', mapsToProcess[i])
+			-- for node, show in pairs(nodesToShow) do
+			-- 	df('%d - %s', node, tostring(show))
+			-- end
+
+			local data = MP['FishingNodes'][mapsToProcess[i]]
+			for index, pinDatum in ipairs(data) do
+				local fishingNodeType = pinDatum[3]
+				if nodesToShow[fishingNodeType] then
+					out[#out+1] = {
+						x = pinDatum[1],
+						y = pinDatum[2],
+						atlasIndex = fishingNodeType,
+					}
+				end
 			end
 		end
 
@@ -1428,7 +1552,7 @@ local function _buildTooltip(output, achievementId, tooltipData)
 		local color = 'EEEEEE'
 		if numCompleted == numRequired then
 			color = '33EE33'
-		elseif MP.AchievementItems[achievementId] and MP.AchievementItems[achievementId][criterionIndex] then
+		elseif addon.achievementItems[achievementId] and addon.achievementItems[achievementId][criterionIndex] then
 			color = 'EEEE22'
 		end
 
@@ -1457,6 +1581,10 @@ PinTypes[CLOCKWORK_CITY] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({1958}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {1958},
+	compassTextures = {
+		'/esoui/art/menubar/gamepad/gp_playermenu_icon_settings.dds',
+	},
 
 	-- showOnlyFor = {
 	-- 	["aldunz_base"] = true,
@@ -1480,12 +1608,12 @@ PinTypes[MURKMIRE] = {
 	name = MAP_PINS_SI_MURKMIRE,
 	labelIcon = '/esoui/art/treeicons/tutorial_idexicon_murkmire_up.dds',  -- '/esoui/art/icons/store_murkmiredlc_collectable.dds'
 	filterTooltip = _achievementTooltipBuilder({
-		[2320] = '/esoui/art/icons/achievement_murkmire_museum.dds',  -- '/esoui/art/inventory/gamepad/gp_inventory_icon_craftbag_stylematerial.dds'
+		[2320] = '/esoui/art/icons/achievement_murkmire_museum.dds',
 		[2341] = _t('Scroll_1.dds'),
 		[2355] = '/esoui/art/tutorial/gamepad/gp_icon_new.dds',	 -- esoui/art/floatingmarkers/quest_icon.dds
-		[2330] = '/esoui/art/icons/achievement_murkmire_shadowscale_wisdom.dds',  -- '/esoui/art/miscellaneous/help_icon.dds'
-		[2358] = '/esoui/art/icons/achievement_murkmire_rescue_villagers.dds',  -- '/esoui/art/death/death_soulreservoir_icon.dds'
-		[2357] = '/esoui/art/icons/mh_hedgeguardian_strang.dds',  -- _t('Lorebook_1-2.dds')
+		[2330] = '/esoui/art/icons/achievement_murkmire_shadowscale_wisdom.dds',
+		[2358] = '/esoui/art/icons/achievement_murkmire_rescue_villagers.dds',
+		[2357] = '/esoui/art/icons/mh_hedgeguardian_strang.dds',
 	}),
 	atlas = _a('MURKMIRE.dds'),
 	atlasW = 3,
@@ -1493,6 +1621,15 @@ PinTypes[MURKMIRE] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2320, 2341, 2355, 2330, 2358, 2357}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {2320, 2341, 2355, 2330, 2358, 2357},
+	compassTextures = {
+		'/esoui/art/inventory/gamepad/gp_inventory_icon_craftbag_stylematerial.dds',
+		_t('Scroll_1.dds'),
+		'/esoui/art/tutorial/gamepad/gp_icon_new.dds',
+		'/esoui/art/miscellaneous/help_icon.dds',
+		'/esoui/art/death/death_soulreservoir_icon.dds',
+		_t('Lorebook_1-2.dds'),
+	},
 }
 
 PinTypes[ELSWEYR] = {
@@ -1501,7 +1638,7 @@ PinTypes[ELSWEYR] = {
 	filterTooltip = _achievementTooltipBuilder({
 		[2463] = '/esoui/art/icons/achievement_els_museum_mural.dds',
 		[2534] = '/esoui/art/icons/achievement_u24_museum_tapestry.dds',
-		[2619] = '/esoui/art/icons/quest_book_003.dds',  -- _t('Scroll_1.dds')
+		[2619] = '/esoui/art/icons/quest_book_003.dds',
 		[2621] = '/esoui/art/icons/achievement_u24_familyofpirates.dds',
 		[2620] = '/esoui/art/icons/achievement_u24_grappletreasures.dds',
 	}),
@@ -1511,6 +1648,14 @@ PinTypes[ELSWEYR] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2463, 2534, 2619, 2621, 2620}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {2463, 2534, 2619, 2621, 2620},
+	compassTextures = {
+		'/esoui/art/icons/achievement_els_museum_mural.dds',
+		'/esoui/art/icons/achievement_u24_museum_tapestry.dds',
+		_t('Scroll_1.dds'),
+		'/esoui/art/icons/achievement_u24_familyofpirates.dds',
+		'/esoui/art/icons/achievement_u24_grappletreasures.dds',
+	},
 }
 
 PinTypes[VOLENDRUNG] = {
@@ -1564,6 +1709,12 @@ PinTypes[MARKARTH] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2927, 2851, 2964}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {2927, 2851, 2964},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u28_jump_flavor.dds',
+		'/esoui/art/icons/achievement_u28_reach_flavor.dds',
+		'/esoui/art/icons/ability_u26_vampire_infection_stage4.dds',
+	},
 }
 
 local INSTRUMENTS_TOOLTIP = {
@@ -1616,6 +1767,11 @@ PinTypes[GREYMOOR] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({2669, 2759}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {2669, 2759},
+	compassTextures = {
+		'/esoui/art/miscellaneous/help_icon.dds',
+		'/esoui/art/icons/poi/poi_mine_complete.dds',
+	},
 }
 
 PinTypes[ANTIQUITIES] = {
@@ -1657,6 +1813,9 @@ PinTypes[ANTIQUITIES] = {
 
 			ShowInInformationTooltip(icon, name)
 		end,
+	},
+	compassTextures = {
+		'/esoui/art/icons/servicetooltipicons/servicetooltipicon_antiquities.dds',
 	},
 	-- TODO: name = ZO_CachedStrFormat("<<C:1>>",GetAntiquityName(pinData[3]))
 }
@@ -1717,6 +1876,14 @@ PinTypes[BLACKWOOD] = {
 			end
 		end,
 	},
+	achievements = {3083, 3081, 3082, 3080},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u30_flavor4.dds',
+		'/esoui/art/icons/achievement_u30_flavor2.dds',
+		'/esoui/art/icons/achievement_u30_rds.dds',
+		'/esoui/art/icons/achievement_u30_flavor1.dds',
+		'/esoui/art/miscellaneous/help_icon.dds',
+	},
 }
 
 local IC_GET_ACHIEVEMENT_PINS = AchievementHandler({1270, 1272})
@@ -1724,6 +1891,12 @@ local IMPERIAL_CITY_TOOLTIP_TEXT = ('%s %s\n%s %s'):format(
 	zo_iconFormat('/esoui/art/icons/poi/poi_groupboss_incomplete.dds', 24, 24), GetString(MAP_PINS_SI_IC_BOSSES),
 	zo_iconFormat('/esoui/art/death/death_soulreservoir_icon.dds', 24, 24), GetString(MAP_PINS_SI_IC_RESPAWNS)
 )
+local ALLIANCE_COLORS = {
+	[ALLIANCE_ALDMERI_DOMINION]    = ZO_ColorDef:New( 1,  1,  0, .8),
+	[ALLIANCE_EBONHEART_PACT] 	   = ZO_ColorDef:New( 1, .2, .2, .8),
+	[ALLIANCE_DAGGERFALL_COVENANT] = ZO_ColorDef:New(.2, .2,  1, .8),
+	[ALLIANCE_NONE] 			   = ZO_ColorDef:New( 1,  1,  1, .8),
+}
 PinTypes[IMPERIAL_CITY] = {
 	name = MAP_PINS_SI_IMPERIAL_CITY,
 	labelIcon = '/esoui/art/compass/ava_imperialcity_neutral.dds',
@@ -1754,17 +1927,17 @@ PinTypes[IMPERIAL_CITY] = {
 				y = pinDatum[2],
 				atlasIndex = 3,  -- 1 and 2 should be for achievements
 				tag = bossName,  -- TODO: it is in EN only now, can translate?
-				-- size = 30,  -- TODO: +size
+				size = 36,
 			}
 		end
 		-- spawns
 		for _, pinDatum in ipairs(data[2]) do
-			local allianceId = pinDatum[3]  -- TODO: color
+			local allianceId = pinDatum[3]
 			out[#out+1] = {
 				x = pinDatum[1],
 				y = pinDatum[2],
 				atlasIndex = 4,    -- 1 and 2 should be for achievements
-				-- tint/color = ...,  -- TODO: +colors
+				tint = ALLIANCE_COLORS[allianceId],
 			}
 		end
 
@@ -1788,6 +1961,13 @@ PinTypes[IMPERIAL_CITY] = {
 				PinTypes[UNDAUNTED].tooltip.creator(tag)
 			end
 		end,
+	},
+	achievements = {1270, 1272},
+	compassTextures = {
+		'/esoui/art/icons/achievement_ic_telvarscamp.dds',
+		'/esoui/art/icons/achievement_ic_treasurescamp.dds',
+		'/esoui/art/icons/poi/poi_groupboss_incomplete.dds',
+		'/esoui/art/death/death_soulreservoir_icon.dds',
 	},
 }
 
@@ -1873,6 +2053,13 @@ PinTypes[HIGH_ISLE] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3298, 3424, 3299, 3295}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {3298, 3424, 3299, 3295},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u34_flavor4_druid.dds',
+		'/esoui/art/tutorial/gamepad/gp_icon_new.dds',
+		'/esoui/art/miscellaneous/help_icon.dds',
+		'/esoui/art/icons/servicetooltipicons/servicetooltipicon_bagvendor.dds',
+	},
 }
 
 PinTypes[FIRESONG] = {
@@ -1890,6 +2077,13 @@ PinTypes[FIRESONG] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3502, 3503, 3504, 3505}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {3502, 3503, 3504, 3505},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u36_zone_flavor1.dds',
+		'/esoui/art/icons/achievement_u36_zone_flavor2.dds',
+		'/esoui/art/icons/achievement_u36_zone_flavor3.dds',
+		'/esoui/art/icons/achievement_u36_zone_flavor4.dds',
+	},
 }
 
 PinTypes[NECROM] = {
@@ -1907,6 +2101,13 @@ PinTypes[NECROM] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3678, 3677, 3675, 3749}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {3678, 3677, 3675, 3749},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u38_flavor4.dds',
+		'/esoui/art/icons/achievement_u38_flavor3.dds',
+		'/esoui/art/icons/achievement_u38_flavor1.dds',
+		'/esoui/art/icons/u38_slaughtered_apocrypha.dds',
+	},
 }
 
 PinTypes[GOLD_ROAD] = {
@@ -1924,6 +2125,12 @@ PinTypes[GOLD_ROAD] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({3968, 4040, 4041}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {3968, 4040, 4041},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u42_zone_flavor1.dds',
+		'/esoui/art/icons/achievement_u42_rds.dds',
+		'/esoui/art/icons/u42_wandering_world_boss.dds',
+	},
 
 	-- getPins = function(self)
     --     local map = _getFileName()
@@ -1990,6 +2197,16 @@ PinTypes[SEASONS_OF_THE_WORM_CULT] = {
 	panels = {PANEL_PVE},
 	getPins = AchievementHandler({4432, 4433, 4434, 4435, 4455, 4456, 4457}),
 	tooltip = PinTypes[UNDAUNTED].tooltip,  -- default achievements tooltip
+	achievements = {4432, 4433, 4434, 4435, 4455, 4456, 4457},
+	compassTextures = {
+		'/esoui/art/icons/achievement_u46_zone_flavor1.dds',
+		'/esoui/art/icons/achievement_u46_zone_flavor2.dds',
+		'/esoui/art/icons/achievement_u46_zone_flavor3.dds',
+		'/esoui/art/icons/achievement_u46_zone_flavor4.dds',
+		'/esoui/art/icons/u48_zone_flavor1.dds',
+		'/esoui/art/icons/u48_zone_flavor2.dds',
+		'/esoui/art/icons/u48_zone_flavor3.dds',
+	},
 }
 
 PinTypes[DYNAMIC_ENCOUNTERS] = {
@@ -2031,11 +2248,12 @@ PinTypes[DYNAMIC_ENCOUNTERS] = {
 
 -- ----------------------------------------------------------------------------
 
-local addon = {}
-
 function addon:Initialize()
     self.sv = ZO_SavedVars:New('MP_SavedVars', 2, nil, DEFAULTS)
 	self.gsv = ZO_SavedVars:NewAccountWide('MP_SavedGlobal', 1, nil, DEFAULTS_GLOBAL)  -- SavedGlobal
+
+	self.userPins = self.gsv.userPins
+	self.closedTimeBreaches = self.sv.closedTimeBreaches
 
     self.customChestData = ZO_SavedVars:NewAccountWide('MP_ChestData', 2, nil, {})
 	self.customThievesTroveData = ZO_SavedVars:NewAccountWide('MP_ThievesTrove', 2, nil, {})
@@ -2078,16 +2296,50 @@ function addon:Initialize()
 		self:ReanchorActiveFilters()
 	end)
 
+	self:AddCompassTypes()
+
 	self:MakeFiltersScroll()
 	self:AddFilterControls()
 
+	ZO_PreHook(ZO_WorldMapFilterPanel_Gamepad, 'PostBuildControls', function()
+		self:AddActiveFilters()
+	end)
+
 	self.surfaces = {}  -- TODO: temporary
 
-	self.activeFilters = {}
+	-- self.activeFilters = {}
+	self.activeTypes = {}
+
+	local achievementItems = {}
+	for achievementId in pairs(MP.TrophyTables) do
+		achievementItems[achievementId] = {}
+	end
+	self.achievementItems = achievementItems
+	self:ScanInventory()  -- tested with Construct's Nillification Staff
 
 	self:RegisterEvents()
 end
 
+local dummyFn = function() end
+function addon:AddCompassTypes()
+	if not COMPASS_PINS then return end
+
+	-- AddCustomPin(pinType, pinCallback, layout, savedVarTable)
+
+	for type_, desc in ipairs(PinTypes) do
+		if desc.compassTextures then
+			for i = 1, #desc.compassTextures do
+				COMPASS_PINS:AddCustomPin(ADDON_NAME..type_..'_'..i, dummyFn, {
+					maxDistance = 0.05,
+					level = 30,
+					size = 40,
+					texture = desc.compassTextures[i],
+				})
+				df('Added custom compass type: %s', ADDON_NAME..type_..'_'..i)
+			end
+		end
+	end
+end
 
 function addon:MakeFiltersScroll()
 	if not WORLD_MAP_FILTERS then return end
@@ -2343,6 +2595,49 @@ function addon:AddFilterControls()
 		-- df('Creating checkbox for id %d type, label: %s', type, label)
 		AddCheckBox(nil, type, label, onCheckboxChange)
 	end
+
+	self.typeToCheckboxControlGamepad = {}
+
+	local function ToggleFunction(data)
+		local self_ = GAMEPAD_WORLD_MAP_FILTERS.currentPanel
+
+		data.currentValue = not data.currentValue
+		self_:BuildControls()
+		SCREEN_NARRATION_MANAGER:QueueParametricListEntry(self_.list)
+
+		self.sv[data.customType] = data.currentValue
+		self:UpdatePins(data.customType)
+	end
+
+	local function AddCheckBoxGamepad(customType)
+		local info =
+		{
+			name = self:GetPinTypeLabel(customType),
+			onSelect = ToggleFunction,
+			-- mapPinGroup = mapPinGroup,
+			-- refreshFunction = refreshFunction,
+			customType = customType,
+			showSelectButton = true,
+			narrationText = function(entryData, entryControl)
+				return ZO_FormatToggleNarrationText(entryData.text, entryData.currentValue)
+			end,
+		}
+
+		local checkBox = ZO_GamepadEntryData:New(info.name)
+		checkBox:SetDataSource(info)
+		checkBox.currentValue = self.sv[customType]  -- TODO: can move to table above?
+
+		-- table.insert(self.pinFilterCheckBoxes, checkBox)  -- TODO: need this or not
+
+		self.typeToCheckboxControlGamepad[customType] = checkBox
+		-- self.list:AddEntry('ZO_GamepadWorldMapFilterCheckboxOptionTemplate', checkBox)
+	end
+
+	-- TODO: extract
+	for type, desc in ipairs(PinTypes) do
+		df('Creating gamepad checkbox for id %d type', type)
+		AddCheckBoxGamepad(type)
+	end
 end
 
 function addon:GetPinTypeLabel(type)  -- TODO: actual names, translated
@@ -2365,48 +2660,275 @@ end
 --]]
 
 function addon:ReanchorActiveFilters()  -- TODO: rename
-	-- local panel = WORLD_MAP_FILTERS[panelName]
-	local panel = WORLD_MAP_FILTERS.currentPanel
+	local function _reanchorKeyboard()
+		local panel = WORLD_MAP_FILTERS.currentPanel
+
+		-- global is not used in Map Pins
+		if WORLD_MAP_FILTERS.currentPanel == WORLD_MAP_FILTERS.globalPanel then
+			return
+		end
+
+		local previousControl = panel.lastControl
+		local previousOffsetX = panel.lastOffsetX
+
+		local panelScroll = panel.control:GetNamedChild('ContainerScrollChild')
+
+		for customType = 1, #PinTypes do
+			local show = false
+			for i = 1, #PinTypes[customType].panels do
+				local panelName = PinTypes[customType].panels[i]
+				local panel_ = WORLD_MAP_FILTERS[panelName]
+				if panel_ == panel then
+					show = true
+					break
+				end
+			end
+
+			local checkbox = self.typeToCheckboxControl[customType]
+			-- local isActive = self.activeFilters[checkbox]
+			local isActive = self.activeTypes[customType]
+
+			show = show and isActive
+
+			checkbox:SetHidden(not show)
+			if show then
+				local offsetX = 0
+				checkbox:ClearAnchors()
+				checkbox:SetParent(panelScroll)  -- TODO: measure how long it takes
+				checkbox:SetAnchor(TOPLEFT, previousControl, BOTTOMLEFT, offsetX - previousOffsetX, 8)  -- TODO: offsetX - previousOffsetX
+				previousControl = checkbox
+				previousOffsetX = offsetX
+			end
+		end
+	end
+
+	if IsInGamepadPreferredMode() then
+		-- _reanchorGamepad()
+	else
+		_reanchorKeyboard()
+	end
+end
+
+function addon:AddActiveFilters()
+	local panel = GAMEPAD_WORLD_MAP_FILTERS.currentPanel
 
 	-- global is not used in Map Pins
-	if WORLD_MAP_FILTERS.currentPanel == WORLD_MAP_FILTERS.globalPanel then
+	if GAMEPAD_WORLD_MAP_FILTERS.currentPanel == GAMEPAD_WORLD_MAP_FILTERS.globalPanel then
 		return
 	end
 
-	local previousControl = panel.lastControl
-	local previousOffsetX = panel.lastOffsetX
-
-	local panelScroll = panel.control:GetNamedChild('ContainerScrollChild')
-
-	for type = 1, #PinTypes do
+	for customType = 1, #PinTypes do
 		local show = false
-		for i = 1, #PinTypes[type].panels do
-			local panelName = PinTypes[type].panels[i]
-			local panel_ = WORLD_MAP_FILTERS[panelName]
+		for i = 1, #PinTypes[customType].panels do
+			local panelName = PinTypes[customType].panels[i]
+			local panel_ = GAMEPAD_WORLD_MAP_FILTERS[panelName]
 			if panel_ == panel then
 				show = true
 				break
 			end
 		end
 
-		local checkbox = self.typeToCheckboxControl[type]
-		local isActive = self.activeFilters[checkbox]
+		-- for i = 1, #PinTypes[customType].panels do
+		-- 	local panelName = PinTypes[customType].panels[i]
+		-- 	local panel = GAMEPAD_WORLD_MAP_FILTERS[panelName]
+		-- 	panel.list:AddEntry('ZO_GamepadWorldMapFilterCheckboxOptionTemplate', checkBox)
+		-- end
+
+		local checkbox = self.typeToCheckboxControlGamepad[customType]
+		-- local isActive = self.activeFilters[checkbox]
+		local isActive = self.activeTypes[customType]
+		-- local isActive = true
 
 		show = show and isActive
 
-		checkbox:SetHidden(not show)
 		if show then
-			local offsetX = 0
-			checkbox:ClearAnchors()
-			checkbox:SetParent(panelScroll)  -- TODO: measure how long it takes
-			checkbox:SetAnchor(TOPLEFT, previousControl, BOTTOMLEFT, offsetX - previousOffsetX, 8)  -- TODO: offsetX - previousOffsetX
-			previousControl = checkbox
-			previousOffsetX = offsetX
+			panel.list:AddEntry('ZO_GamepadWorldMapFilterCheckboxOptionTemplate', checkbox)
 		end
 	end
 end
 
--- Setup the events that need fire
+function addon:OnAchievementUpdate(achievementId)
+	LastAchivement = achievementId
+
+	-- other achievements with `achievements` field specified
+	if self.achievementToType[achievementId] then
+		self:UpdatePins(self.achievementToType[achievementId])
+		return
+	end
+
+	-- Delve bosses
+	if MP.BossesAchievements[achievementId] then
+		self:UpdatePins(DELVE_BOSSES)  -- TODO: does it has "turned on" guard?
+		self:UpdatePins(DELVE_BOSSES_DONE)
+	-- Fishing
+	elseif MP.FishingAchievements[achievementId] then  -- and SavedVars[17] -- TODO: does it has "turned on" guard?
+		self:UpdatePins(FISHING_NODES)
+	end
+end
+
+function addon:OnSkyshardsUpdated()
+    self:UpdatePins(SKYSHARDS)
+end
+
+function addon:OnBookLearned(categoryIndex, collectionIndex, bookIndex, guildIndex, isMaxRank)
+	if categoryIndex == 1 then
+		self:UpdatePins(LOREBOOKS)
+	end
+end
+
+local IsChest={['Chest']=true,['Truhe^f']=true,['coffre^m']=true,['Сундук']=true,['宝箱']=true}
+local IsTimeBreach={['Time Breach']=true,['Zeitriss^m']=true,['Rupture temporelle^f']=true,['Временная брешь']=true,['時の裂け目']=true}
+local IsThievesTrove = {['Thieves Trove']=true,['Diebesgut^ns']=true,['trésor des voleurs^m']=true,['Воровской клад']=true,['盗賊の宝']=true}
+
+local function _getXY_Interact()
+	local x, y = GetMapPlayerPosition('player')
+	x = math.floor(x * 10000) / 10000
+	y = math.floor(y * 10000) / 10000
+
+	return x, y
+end
+
+local function _saveChestOrTrove_Interact(tbl, sub, x, y, name)
+	if not tbl[sub] then
+		tbl[sub] = {}
+	end
+	table.insert(tbl[sub], {x, y})
+	df('New %s found at %05.02f x %05.02f', name, zo_round(x * 10000)/100, zo_round(y * 10000)/100)
+end
+
+local function _coordinateExists(chestData, x, y, delta)
+	for i, data in pairs(chestData) do
+		if abs(data[1] - x) < delta and abs(data[2] - y) < delta then
+			return true
+		end
+	end
+end
+
+function addon:ThievesTroveExists(map, x, y)
+	local delta = 0.014
+
+	local mapData = MP.Chests[map]
+	if mapData then
+		for chestType, chestData in pairs(mapData) do
+			if _coordinateExists(chestData, x, y, delta) then
+				return true
+			end
+		end
+	end
+
+	mapData = self.userPins.thievesTroves[map]
+	if mapData and _coordinateExists(mapData, x, y, delta) then
+		return true
+	end
+end
+
+function addon:ChestExists(zone, x, y)
+	local subzoneOrDungeon = (GetMapType() == MAPTYPE_SUBZONE or GetMapContentType() == MAP_CONTENT_DUNGEON)
+	local delta = subzoneOrDungeon and 0.01 or 0.003
+
+	local mapData = MP.Chests[zone]
+	if mapData then
+		for chestType, chestData in pairs(mapData) do
+			if _coordinateExists(chestData, x, y, delta) then
+				return true
+			end
+		end
+	end
+
+	mapData = self.userPins.chests[zone]
+	if mapData and _coordinateExists(mapData, x, y, delta) then
+		return true
+	end
+end
+
+function addon:OnInteract(result, interactTargetName)
+	if result ~= CLIENT_INTERACT_RESULT_SUCCESS then return end
+
+	if IsThievesTrove[interactTargetName] then  -- TODO: if SavedVars[7]
+		local zone = _getFileName()
+		if zone then
+			local x, y = _getXY_Interact()
+			if not self:ThievesTroveExists(zone, x, y) then
+				_saveChestOrTrove_Interact(self.userPins.thievesTroves, zone, x, y, 'thieves trove')
+			end
+		end
+	elseif IsChest[interactTargetName] then  -- TODO: if SavedVars[7]
+		-- ChestsLooted = ChestsLooted + 1  -- TODO: ? never used
+		local zone = _getFileName()
+		if zone then
+			local x, y = _getXY_Interact()
+			if not self:ChestExists(zone, x, y) then
+				_saveChestOrTrove_Interact(self.userPins.chests, zone, x, y, 'chest')
+			end
+		end
+	elseif IsTimeBreach[interactTargetName] then  -- TODO: event quest advanced ...
+		local zone = _getFileName()
+		if zone then
+			local x, y = _getXY_Interact()
+			local delta = 0.03
+
+			local mapData = MP.TimeBreaches[zone]
+
+			if mapData then
+				for i, data in ipairs(mapData) do
+					if abs(data[1] - x) < delta and abs(data[2] - y) < delta then
+						if not self.closedTimeBreaches[zone] then
+							self.closedTimeBreaches[zone] = {}
+						end
+						self.closedTimeBreaches[zone][i] = true
+						self:UpdatePins(TIME_RIFTS)
+					end
+				end
+			end
+		end
+
+		-- TOOD: PSIJIC V2
+		-- zo_callLater(function()
+		-- 	self:UpdatePins(TIME_RIFTS)
+		-- end, 6000)
+	end
+end
+
+function addon:TickAchievementItem(achievementId, itemId)
+	local achievementTable = MP.TrophyTables[achievementId]
+	-- AchievementItems[achievementId][achievementTable[itemId]] = true
+	self.achievementItems[achievementId][achievementTable[itemId]] = true
+end
+
+local function _getAchievementItemAchievementId(itemId)
+	-- TODO: it was not working at all because of ipairs, is it actually needed then?
+	for achievementId, achievementTable in pairs(MP.TrophyTables) do
+		if achievementTable[itemId] then
+			return achievementId
+		end
+	end
+end
+
+function addon:OnLootReceived(receivedBy, itemName, quantity, soundCategory, lootType, self_, isPickpocketLoot, questItemIcon, itemId, isStolen)
+	if lootType ~= LOOT_TYPE_ITEM and lootType ~= LOOT_TYPE_QUEST_ITEM then return end
+
+	-- TODO: add itemData and itemData.itemType == ITEMTYPE_TROPH from `ScanInventory`?
+
+	local achievementId = _getAchievementItemAchievementId(itemId)
+	if achievementId then
+		self:TickAchievementItem(achievementId, itemId)
+		-- PinManager:RefreshCustomPins(_G[CustomPins[achId].name])
+		self:UpdatePins(self.achievementToType[achievementId])  -- TODO: correct?
+	end
+end
+
+function addon:ScanInventory(...)
+	for _, itemData in pairs(SHARED_INVENTORY:GenerateFullSlotData(nil, BAG_BACKPACK)) do
+		if itemData and itemData.itemType == ITEMTYPE_TROPHY then
+			local itemId = GetItemId(BAG_BACKPACK, itemData.slotIndex)
+			local achievementId = _getAchievementItemAchievementId(itemId)
+			if achievementId then
+				self:TickAchievementItem(achievementId, itemId)
+			end
+		end
+	end
+end
+
 function addon:RegisterEvents()
 	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_PLAYER_ACTIVATED, function()
 		self:UpdateAllPins()
@@ -2414,30 +2936,140 @@ function addon:RegisterEvents()
 
 	CALLBACK_MANAGER:RegisterCallback('OnWorldMapChanged', function() self:OnMapChanged() end)
     CALLBACK_MANAGER:RegisterCallback('OnWorldMapModeChanged', function() self:OnMapChanged() end)
+
+	local achievementToType = {}
+	for customType, desc in ipairs(PinTypes) do
+		if desc.achievements then
+			for _, achievementId in ipairs(desc.achievements) do
+				if achievementToType[achievementId] and DEBUG then
+					error('Achievement '..achievementId..' already tied to pin type'..achievementToType[achievementId])
+				end
+				achievementToType[achievementId] = customType
+			end
+		end
+	end
+	self.achievementToType = achievementToType
+
+	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_ACHIEVEMENT_UPDATED, function(_, achievementId)
+		self:OnAchievementUpdate(achievementId)
+	end)
+
+	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_ACHIEVEMENT_AWARDED, function(_, name, points, achievementId, link)
+		self:OnAchievementUpdate(achievementId)
+	end)
+
+    EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_SKYSHARDS_UPDATED, function()
+		self:OnSkyshardsUpdated()
+	end)
+
+	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_LORE_BOOK_LEARNED, function(_, ...)
+		self:OnBookLearned(...)
+	end)
+
+	local function OnBackpackChanged(bagId, slotIndex, newSlotData, suppressItemAlert)
+		if bagId ~= BAG_BACKPACK then return end  -- TODO: or UpdatingMapPin[6], zo_callLater was used
+		-- UpdatingMapPin[6] = true
+		-- UpdatingMapPin[6] = false
+
+		-- TODO: no check if was map slot changed or any other item slot!!!
+		self:UpdatePins(TREASURE_MAPS)
+	end
+
+	SHARED_INVENTORY:RegisterCallback('SlotAdded', OnBackpackChanged)  -- TODO: not sure if it will fire if amount of stacks changed
+	SHARED_INVENTORY:RegisterCallback('SlotRemoved', OnBackpackChanged)
+
+	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_LOOT_RECEIVED, function(_, ...)
+		self:OnLootReceived(...)
+	end)
+
+	EVENT_MANAGER:RegisterForEvent(EVENT_NAMESPACE, EVENT_CLIENT_INTERACT_RESULT, function(_, ...)
+		self:OnInteract(...)
+	end)
+
+	local function RegisterChestRefresh()
+		local lastX, lastY = 0, 0
+		local lastMap = nil
+
+		EVENT_MANAGER:RegisterForUpdate(EVENT_NAMESPACE..'ChestRefresh', 5000, function()
+			local x, y = GetMapPlayerPosition('player')
+			if not x or not y then return end
+
+			local map = GetMapTileTexture()
+			if map ~= lastMap then
+				self:UpdatePins(TREASURE_CHESTS)
+			else
+				local range = GetMapContentType() == MAP_CONTENT_DUNGEON and 0.15 or 0.05
+
+				local dx, dy = x - lastX, y - lastY
+				if dx * dx + dy * dy > range * range then
+					self:UpdatePins(TREASURE_CHESTS)
+				end
+			end
+			lastMap = map
+			lastX, lastY = x, y
+		end)
+	end
+
+	-- TODO: integrations
+	if VOTANS_MINIMAP or FyrMM or AUI and AUI.Minimap.DoesShow() or BUI and BUI.Vars.MiniMap then
+		RegisterChestRefresh()
+	end
+
+	WORLD_MAP_SCENE:RegisterCallback('StateChange', function(oldState, newState)
+		if newState == SCENE_SHOWING then
+			self:UpdatePins(TREASURE_CHESTS)
+		end
+	end)
+
+	-- else
+	-- 	WORLD_MAP_SCENE:UnregisterCallback("StateChange")
+	-- 	EVENT_MANAGER:UnregisterForUpdate("MapPins_Chest_Refresh")
+
+
+	-- local function ResizePins(minimap)
+	-- 	ZO_MapPin.PIN_DATA[_G[CustomPins[8].name]].size  = minimap and 40*BUI.Vars.PinScale/100 or 40 	-- Unknown POI
+	-- 	ZO_MapPin.PIN_DATA[_G[CustomPins[17].name]].size = minimap and 10 or SavedGlobal.pinsize		-- Fishing nodes
+	-- end
+
+	-- if BUI and BUI.name == 'BanditsUserInterface' then  -- TODO:  if SavedVars[8] and
+	-- 	CALLBACK_MANAGER:RegisterCallback('BUI_MiniMap_Shown', ResizePins)
+	-- end
 end
 
-function addon:SetCheckboxTypeActive(type, active)
+function addon:SetCheckboxTypeActive(customType, active)
 	for checkbox, type_ in pairs(self.checkboxToType) do
-		if type == type_ then
+		if customType == type_ then
 			checkbox:SetHidden(not active)
-			self.activeFilters[checkbox] = active  -- TODO: is there a better approach?
+			-- self.activeFilters[checkbox] = active  -- TODO: is there a better approach?
+			self.activeTypes[customType] = active
 		end
 	end
 end
 
-function addon:UpdatePins(type)
-	self:RemovePins(type)
+function addon:UpdatePins(type_)
+	-- TODO: if map is closed/no other map shown (minimap) - mark as dirty and exit + COMPASS
+	-- if COMPASS_PINS then COMPASS_PINS:RefreshPins(name) end  -- TODO: need to update compass sync with map pins
+	self:RemovePins(type_)
 
-	if self.sv[type] then
+	if self.sv[type_] then
 		-- local success = self:AddPins(type)  -- TODO: decide how to implement feature to hide checkboxes
-		self:AddPins(type)
+		self:AddPins(type_)
 	end
 end
 
-function addon:RemovePins(type)
-	local canvas = self.surfaces[type]
+function addon:RemovePins(type_)
+	local canvas = self.surfaces[type_]
 	if canvas then
 		canvas:Clear()
+	end
+
+	if COMPASS_PINS then
+		local desc = PinTypes[type_]
+		if desc.compassTextures then
+			for i = 1, #desc.compassTextures do
+				COMPASS_PINS:RemovePins(ADDON_NAME..type_..'_'..i)
+			end
+		end
 	end
 end
 
@@ -2457,6 +3089,8 @@ function addon:AddPins(type_)
 	local size
 	local defaultSize = desc.size or DEFAULT_PIN_SIZE
 
+	-- TODO: unify how size/scale/... work
+
 	for i = 1, #pins do
 		local pin = pins[i]
 
@@ -2467,11 +3101,7 @@ function addon:AddPins(type_)
 			scale = pin.scale or desc.scale
 		end
 
-		if desc.getSize then
-			size = desc.getSize(pin)
-		end
-		size = size or defaultSize
-
+		size = desc.getSize and desc.getSize(pin) or pin.size or defaultSize
 		local surface = canvas:Add(pin.x, pin.y, 0, 0, size, size, pin.atlasIndex or 1, pin.tag, scale or 1)  -- TODO: is scale required?
 
 		local tint
@@ -2483,6 +3113,17 @@ function addon:AddPins(type_)
 
 		if tint then
 			surface:SetColor(tint:UnpackRGBA())
+		end
+	end
+
+	if COMPASS_PINS and desc.compassTextures then
+		for i = 1, #pins do
+			local pin = pins[i]
+			local pinName = nil
+			local textureIndex = pin.atlasIndex or 1
+			if desc.compassTextures[textureIndex] then
+				COMPASS_PINS:CreatePin(ADDON_NAME..type_..'_'..textureIndex, {}, pin.x, pin.y, pinName)
+			end
 		end
 	end
 
@@ -2510,12 +3151,12 @@ function addon:InitializeCanvas(pinType)
 	if self.surfaces[pinType] then return end
 
 	local function _onMouseEnter(tag, surface, composite)
-		df('mouse over type %d', pinType)
+		-- df('mouse over type %d', pinType)
 		composite:AnimateScale(surface, 1, 1.3, 150)
 	end
 
 	local function _onMouseExit(tag, surface, composite)
-		df('mouse exit type %d', pinType)
+		-- df('mouse exit type %d', pinType)
 		composite:AnimateScale(surface, 1.3, 1, 150)
 	end
 
@@ -2531,10 +3172,12 @@ function addon:InitializeCanvas(pinType)
 	-- 	return  '/esoui/art/icons/icon_missing.dds'
 	-- end
 
+	local desc = PinTypes[pinType]
+
 	local surface = LibSurfaceTools.Tools.FlexRect(ZO_WorldMapContainer, nil, _onMouseEnter, _onMouseExit)
+		:SetStickyPinsEnabled(not not desc.tooltip)
 	self.surfaces[pinType] = surface
 
-	local desc = PinTypes[pinType]
 	if not desc then error('Type %d does not exist', pinType) return end  -- TODO: temporary
 
 	if desc.texture then
