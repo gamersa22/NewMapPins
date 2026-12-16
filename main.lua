@@ -946,6 +946,18 @@ local LIGHTBRINGER_TOOLTIP_BODY_TEXT = ('%s\n%s\n%s'):format(
 local WORLD_ACHIEVEMENTS_SIZES = {
 	[2] = DEFAULT_PIN_SIZE * 1.25,
 }
+
+local function _allCompletedWithCriterion(achievementIds, zone)
+	for i = 1, #achievementIds do
+		local description, numCompleted, numRequired = GetAchievementCriterion(achievementIds[i], zone)
+		if numCompleted < numRequired then
+			return false
+		end
+	end
+
+	return true
+end
+
 PinTypes[WORLD_ACHIEVEMENTS] = {
 	name = MAP_PINS_SI_WORLD_ACHIEVEMENTS,
 	labelIcon = '/esoui/art/progression/progression_indexicon_world_up.dds',
@@ -968,7 +980,62 @@ PinTypes[WORLD_ACHIEVEMENTS] = {
 		return WORLD_ACHIEVEMENTS_SIZES[pin.atlasIndex]
 	end,
 	panels = {PANEL_PVE},
-	getPins = AchievementHandler({872, 873, 716}),
+	-- getPins = AchievementHandler({872, 873, 716}),
+	getPins = function(self)  -- special case, mostly copy of AchievementHandler
+		local achievements = {872, 873, 716}
+
+		local map = _getFileName()
+		local data = MP['Achievements'][map]
+
+		if not data then return end  -- TODO: add diagnostic warn #getpins_nil_hides_checkbox
+
+		local pinsPotentionallyExist = false
+		local out = {}
+		for index, achievementId in pairs(achievements) do
+			local achievementData = data[achievementId]
+			if achievementData then
+				pinsPotentionallyExist = true
+				for _, pinData in pairs(achievementData) do
+					local x, y, criterionIndex = pinData[1], pinData[2], pinData[3]
+
+					local completed
+					if self.sv.Show[achievementId] then  -- pins of these achievements are always shown TODO: research which #force_show_completed_pins
+						completed = false
+					else
+						if achievementId == 873 then  -- special case, 873 has no `criterionIndex`
+							local criterion = MP.LightbringerZoneToCriterion[map]
+							if criterion then
+								completed = _allCompletedWithCriterion({873, 871, 869}, criterion)
+							end
+						else
+							if criterionIndex then
+								local description, numCompleted, numRequired = GetAchievementCriterion(achievementId, criterionIndex)
+								completed = numCompleted >= numRequired
+							else
+								completed = IsAchievementComplete(achievementId)
+							end
+						end
+					end
+
+					local achievementItems = addon.achievementItems
+
+					local haveItem = (achievementItems[achievementId]
+										and achievementItems[achievementId][criterionIndex]) and true or false
+
+					if not (completed or haveItem) then
+						out[#out+1] = {
+							x = x,
+							y = y,
+							atlasIndex = index,  -- TODO: no default
+							tag = {achievementId, criterionIndex}
+						}
+					end
+				end
+			end
+		end
+
+		return pinsPotentionallyExist and out
+	end,
 	tooltip = {
 		-- TODO: legacy ZOS way of doing this is kinda fragile and disconnect between tooltip and creator is possible :/
 		tooltip = ZO_MAP_TOOLTIP_MODE.INFORMATION,

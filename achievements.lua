@@ -632,7 +632,8 @@ elsweyr_base={{.484,.221},{.442,.671},{.23,.632},{.443,.671},{.669,.491},{.293,.
 clockwork_base={{.634,.604,2047}},
 --]]
 
-MP.ZoneAchievement={
+-- TODO: how it works in the first place? Map name returned is different, `deshaan_base` for example, not `deshaan`
+MP.LightbringerZoneToCriterion = {
     auridon = 1,
     grahtwood = 2,
     greenshade = 3,
