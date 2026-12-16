@@ -626,17 +626,6 @@ local UNKNOWN_POI_FILTER_TOOLTIP_TEXT = zo_iconFormat('/esoui/art/icons/poi/poi_
 									  ..zo_iconFormat('/esoui/art/icons/poi/poi_crafting_incomplete.dds', 24, 24)..' '..GetString(SI_SPECIALIZEDITEMTYPE213)..'\n'  -- Crafting station description
 									  ..zo_iconFormat('/esoui/art/icons/poi/poi_mundus_incomplete.dds', 24, 24)..' '..GetString(SI_ZONECOMPLETIONTYPE12)  -- Mundus description
 
--- TODO: time it
-local poiIds = {}
-for i = 1, 20000 do
-	local zoneIndex, poiIndex = GetPOIIndices(i)
-	if not poiIds[zoneIndex] then
-		poiIds[zoneIndex] = {}
-	end
-
-	poiIds[zoneIndex][poiIndex] = i
-end
-
 local DUMMY_ITEM_LINK_2 = '|H1:item:%d:370:50:0:0:0:0:0:0:0:0:0:0:0:0:1:0:0:0:10000:0|h|h'
 
 -- TODO: simplify, move out, it only works in english? #localization_move

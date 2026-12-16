@@ -18,4 +18,15 @@ local function a()
     return allPOITextures
 end
 
+-- TODO: time it. Moved lefovers from main.lua
+-- local poiIds = {}
+-- for i = 1, 20000 do
+-- 	local zoneIndex, poiIndex = GetPOIIndices(i)
+-- 	if not poiIds[zoneIndex] then
+-- 		poiIds[zoneIndex] = {}
+-- 	end
+
+-- 	poiIds[zoneIndex][poiIndex] = i
+-- end
+
 GLOBAL_TEST_ALL_POI_TEXTURES = a
