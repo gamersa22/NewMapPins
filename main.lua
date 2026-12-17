@@ -8,6 +8,15 @@ local EVENT_NAMESPACE = ADDON_NAME..'_EVENT_NAMESPACE'
 
 local abs = math.abs
 
+local PANELS = {
+	'pvePanel',
+	'pvpPanel',
+	'imperialPvPPanel',
+	-- 'jerallPvPPanel',
+	'battlegroundPanel',
+	'globalPanel',
+}
+
 local function _t(filename)
 	return ('/%s/textures/%s'):format(ADDON_NAME, filename)
 end
@@ -2301,9 +2310,18 @@ function addon:Initialize()
 	self:MakeFiltersScroll()
 	self:AddFilterControls()
 
-	ZO_PreHook(ZO_WorldMapFilterPanel_Gamepad, 'PostBuildControls', function()
-		self:AddActiveFilters()
-	end)
+	local function PostBuildPreHook(panel)
+		-- df('panel.PostBuildControls')
+		self:AddActiveFilters(panel)
+	end
+
+	-- TODO: somehow it worked once and then stopped, so I have to prehook every panel
+	-- ZO_PreHook(ZO_WorldMapFilterPanel_Gamepad, 'PostBuildControls', PostBuildPreHook)
+
+	for i = 1, #PANELS do
+		local panelName = PANELS[i]
+		ZO_PreHook(GAMEPAD_WORLD_MAP_FILTERS[panelName], 'PostBuildControls', PostBuildPreHook)
+	end
 
 	self.surfaces = {}  -- TODO: temporary
 
@@ -2335,7 +2353,7 @@ function addon:AddCompassTypes()
 					size = 40,
 					texture = desc.compassTextures[i],
 				})
-				df('Added custom compass type: %s', ADDON_NAME..type_..'_'..i)
+				-- df('Added custom compass type: %s', ADDON_NAME..type_..'_'..i)
 			end
 		end
 	end
@@ -2635,7 +2653,7 @@ function addon:AddFilterControls()
 
 	-- TODO: extract
 	for type, desc in ipairs(PinTypes) do
-		df('Creating gamepad checkbox for id %d type', type)
+		-- df('Creating gamepad checkbox for id %d type', type)
 		AddCheckBoxGamepad(type)
 	end
 end
@@ -2660,6 +2678,7 @@ end
 --]]
 
 function addon:ReanchorActiveFilters()  -- TODO: rename
+	-- df('addon.ReanchorActiveFilters')
 	local function _reanchorKeyboard()
 		local panel = WORLD_MAP_FILTERS.currentPanel
 
@@ -2703,17 +2722,28 @@ function addon:ReanchorActiveFilters()  -- TODO: rename
 	end
 
 	if IsInGamepadPreferredMode() then
-		-- _reanchorGamepad()
+		-- df('Calling ...currentPanel:BuildControls()')
+		GAMEPAD_WORLD_MAP_FILTERS.currentPanel:BuildControls()
 	else
 		_reanchorKeyboard()
 	end
 end
 
-function addon:AddActiveFilters()
-	local panel = GAMEPAD_WORLD_MAP_FILTERS.currentPanel
+local function _getPanelName(panel)
+	for i = 1, #PANELS do
+		local panelName = PANELS[i]
+		if GAMEPAD_WORLD_MAP_FILTERS[panelName] == panel then
+			return panelName
+		end
+	end
+end
+
+function addon:AddActiveFilters(panel)
+	-- local panel = GAMEPAD_WORLD_MAP_FILTERS.currentPanel
+	-- df('Switching to %s, adding active filters to it', _getPanelName(panel))
 
 	-- global is not used in Map Pins
-	if GAMEPAD_WORLD_MAP_FILTERS.currentPanel == GAMEPAD_WORLD_MAP_FILTERS.globalPanel then
+	if panel == GAMEPAD_WORLD_MAP_FILTERS.globalPanel then
 		return
 	end
 
@@ -2722,6 +2752,9 @@ function addon:AddActiveFilters()
 		for i = 1, #PinTypes[customType].panels do
 			local panelName = PinTypes[customType].panels[i]
 			local panel_ = GAMEPAD_WORLD_MAP_FILTERS[panelName]
+
+			-- df('Pin type: %d, panelName: %s, currently opened: %s', customType, panelName, tostring(panel_ == panel))
+
 			if panel_ == panel then
 				show = true
 				break
@@ -2742,6 +2775,7 @@ function addon:AddActiveFilters()
 		show = show and isActive
 
 		if show then
+			-- df('%d pin type added to gamepad panel', customType)
 			panel.list:AddEntry('ZO_GamepadWorldMapFilterCheckboxOptionTemplate', checkbox)
 		end
 	end
@@ -3080,10 +3114,10 @@ function addon:AddPins(type_)
 	local map = _getFileName()
 	local desc = PinTypes[type_]
 
-	df('adding pins to map with file name %s', map)
+	-- df('adding pins to map with file name %s', map)
 
 	local pins = PinTypes[type_].getPins(self)
-	df('%s pins affected', tostring(pins and #pins))
+	-- df('%s pins affected', tostring(pins and #pins))
 	if not pins then return end  -- early exit, no pins at all
 
 	local size
@@ -3226,7 +3260,7 @@ function addon:UpdateAllPins()
 end
 
 function addon:UpdateAllFiltersActivity()
-	df('UpdateAllFiltersVisibility')
+	-- df('UpdateAllFiltersVisibility')
 	for pinType = 1, self.filterCount do
 		-- TODO: decide how to implement feature to hide checkboxes
 		-- TODO: not perfect because it takes more than accectable, can split getPins into 2 methods \
