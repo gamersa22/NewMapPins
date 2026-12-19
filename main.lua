@@ -1407,8 +1407,8 @@ local FISHING_NODE_TYPE = {
 	[GetString(MAP_PINS_SI_FISHING_NODE_LAKE):lower()]	  	= 4,
 	[GetString(MAP_PINS_SI_FISHING_NODE_OILY):lower()]	  	= 5,
 	[GetString(MAP_PINS_SI_FISHING_NODE_MYSTIC):lower()]	= 6,
-	[GetString(MAP_PINS_SI_FISHING_NODE_FOUL2):lower()]	= 7,
-	[GetString(MAP_PINS_SI_FISHING_NODE_SALT2):lower()]	= 8,
+	[GetString(MAP_PINS_SI_FISHING_NODE_FOUL2):lower()] 	= 7,
+	[GetString(MAP_PINS_SI_FISHING_NODE_SALT2):lower()]		= 8,
 }
 
 local FISHING_BUCKET = {
