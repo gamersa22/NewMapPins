@@ -10,6 +10,10 @@
 lang/default.lua
 lang/$(language).lua
 
+debug/profiler.lua
+debug/controls.xml
+debug/panel.lua
+
 main.lua
 
 achievements.lua

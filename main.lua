@@ -616,7 +616,8 @@ PinTypes[TREASURE_CHESTS] = {
 			for i = 1, #coords do
 				local pinDatum = coords[i]
 				local x, y = pinDatum[1], pinDatum[2]
-				if abs(x - px) < 0.08 * k and abs(y - py) < 0.08 * k then
+				-- if abs(x - px) < 0.08 * k and abs(y - py) < 0.08 * k then
+				if true then  -- TODO: revert after testing
 					out[#out+1] = {
 						x = pinDatum[1],
 						y = pinDatum[2],
@@ -2258,6 +2259,7 @@ PinTypes[DYNAMIC_ENCOUNTERS] = {
 -- ----------------------------------------------------------------------------
 
 function addon:Initialize()
+    GLOBAL_MP_Perf.Start('Initialize')
     self.sv = ZO_SavedVars:New('MP_SavedVars', 2, nil, DEFAULTS)
 	self.gsv = ZO_SavedVars:NewAccountWide('MP_SavedGlobal', 1, nil, DEFAULTS_GLOBAL)  -- SavedGlobal
 
@@ -2336,6 +2338,7 @@ function addon:Initialize()
 	self:ScanInventory()  -- tested with Construct's Nillification Staff
 
 	self:RegisterEvents()
+    GLOBAL_MP_Perf.Finish('Initialize')
 end
 
 local dummyFn = function() end
@@ -2552,6 +2555,7 @@ end
 
 -- Added out filters to the filter controls
 function addon:AddFilterControls()
+	GLOBAL_MP_Perf.Start('AddFilterControls')
 	-- local function GetCroppedAchievementInfo(id)
 	-- 	local name, _, _, icon = GetAchievementInfo(id)
 	-- 	local pos = string.find(name, '<<player')
@@ -2656,6 +2660,20 @@ function addon:AddFilterControls()
 		-- df('Creating gamepad checkbox for id %d type', type)
 		AddCheckBoxGamepad(type)
 	end
+	GLOBAL_MP_Perf.Finish('AddFilterControls')
+end
+
+local pinPerfTags = {}
+local function _getPinPerfTag(prefix, type_)
+	local key = prefix .. type_
+	local tag = pinPerfTags[key]
+	if tag then return tag end
+
+	local desc = PinTypes[type_]
+	local name = desc and GetString(desc.name) or tostring(type_)
+	tag = ('%s: %s'):format(prefix, name)
+	pinPerfTags[key] = tag
+	return tag
 end
 
 function addon:GetPinTypeLabel(type)  -- TODO: actual names, translated
@@ -2678,6 +2696,7 @@ end
 --]]
 
 function addon:ReanchorActiveFilters()  -- TODO: rename
+	GLOBAL_MP_Perf.Start('ReanchorActiveFilters')
 	-- df('addon.ReanchorActiveFilters')
 	local function _reanchorKeyboard()
 		local panel = WORLD_MAP_FILTERS.currentPanel
@@ -2727,6 +2746,7 @@ function addon:ReanchorActiveFilters()  -- TODO: rename
 	else
 		_reanchorKeyboard()
 	end
+	GLOBAL_MP_Perf.Finish('ReanchorActiveFilters')
 end
 
 local function _getPanelName(panel)
@@ -2746,6 +2766,8 @@ function addon:AddActiveFilters(panel)
 	if panel == GAMEPAD_WORLD_MAP_FILTERS.globalPanel then
 		return
 	end
+
+	GLOBAL_MP_Perf.Start('AddActiveFilters')
 
 	for customType = 1, #PinTypes do
 		local show = false
@@ -2779,6 +2801,7 @@ function addon:AddActiveFilters(panel)
 			panel.list:AddEntry('ZO_GamepadWorldMapFilterCheckboxOptionTemplate', checkbox)
 		end
 	end
+	GLOBAL_MP_Perf.Finish('AddActiveFilters')
 end
 
 function addon:OnAchievementUpdate(achievementId)
@@ -2952,6 +2975,7 @@ function addon:OnLootReceived(receivedBy, itemName, quantity, soundCategory, loo
 end
 
 function addon:ScanInventory(...)
+	GLOBAL_MP_Perf.Start('ScanInventory')
 	for _, itemData in pairs(SHARED_INVENTORY:GenerateFullSlotData(nil, BAG_BACKPACK)) do
 		if itemData and itemData.itemType == ITEMTYPE_TROPHY then
 			local itemId = GetItemId(BAG_BACKPACK, itemData.slotIndex)
@@ -2961,6 +2985,7 @@ function addon:ScanInventory(...)
 			end
 		end
 	end
+	GLOBAL_MP_Perf.Finish('ScanInventory')
 end
 
 function addon:RegisterEvents()
@@ -3092,6 +3117,9 @@ function addon:UpdatePins(type_)
 end
 
 function addon:RemovePins(type_)
+	-- local perfTag = _getPinPerfTag('RemovePins', type_)
+	-- GLOBAL_MP_Perf.Start(perfTag)
+
 	local canvas = self.surfaces[type_]
 	if canvas then
 		canvas:Clear()
@@ -3105,20 +3133,29 @@ function addon:RemovePins(type_)
 			end
 		end
 	end
+
+	-- GLOBAL_MP_Perf.Finish(perfTag)
 end
 
 function addon:AddPins(type_)
+	local perfTagGetPins = _getPinPerfTag('GetPins', type_)
+	GLOBAL_MP_Perf.Start(perfTagGetPins)
+	local pins = PinTypes[type_].getPins(self)
+	GLOBAL_MP_Perf.Finish(perfTagGetPins)
+	-- df('%s pins affected', tostring(pins and #pins))
+	if not pins then return end  -- early exit, no pins at all
+
+	local perfTag = _getPinPerfTag('AddPins', type_)
+	local perfTagCompass = _getPinPerfTag('AddCompassPins', type_)
+	GLOBAL_MP_Perf.Start(perfTag)
+
 	self:InitializeCanvas(type_)
 
 	local canvas = self.surfaces[type_]
-	local map = _getFileName()
 	local desc = PinTypes[type_]
 
+	-- local map = _getFileName()
 	-- df('adding pins to map with file name %s', map)
-
-	local pins = PinTypes[type_].getPins(self)
-	-- df('%s pins affected', tostring(pins and #pins))
-	if not pins then return end  -- early exit, no pins at all
 
 	local size
 	local defaultSize = desc.size or DEFAULT_PIN_SIZE
@@ -3151,6 +3188,8 @@ function addon:AddPins(type_)
 	end
 
 	if COMPASS_PINS and desc.compassTextures then
+		GLOBAL_MP_Perf.Start(perfTagCompass)
+
 		for i = 1, #pins do
 			local pin = pins[i]
 			local pinName = nil
@@ -3159,6 +3198,8 @@ function addon:AddPins(type_)
 				COMPASS_PINS:CreatePin(ADDON_NAME..type_..'_'..textureIndex, {}, pin.x, pin.y, pinName)
 			end
 		end
+
+		GLOBAL_MP_Perf.Finish(perfTagCompass)
 	end
 
 	--[[
@@ -3177,6 +3218,8 @@ function addon:AddPins(type_)
 		df('Pin types with non-table coordinates not implemented yet')
 	end
 	--]]
+
+	GLOBAL_MP_Perf.Finish(perfTag)
 
 	return true
 end
@@ -3241,26 +3284,32 @@ function addon:InitializeCanvas(pinType)
 	composite:SetDrawLevel(desc.level or DEFAULT_PIN_DRAW_LEVEL)
 end
 
-function addon:OnMapChanged()
+function addon:OnMapChanged()  -- 6-8 ms
 	local newMapId = GetCurrentMapId()
-	df('loaded mapId %s, new mapId %s', tostring(self.loadedMapId), tostring(newMapId))
+	-- df('loaded mapId %s, new mapId %s', tostring(self.loadedMapId), tostring(newMapId))
 	if newMapId == self.loadedMapId then return end
 
-	self:UpdateAllPins()
-	self:UpdateAllFiltersActivity()
-	self:ReanchorActiveFilters()
+	GLOBAL_MP_Perf.Start('OnMapChanged')
+
+	self:UpdateAllPins()  		     -- 5.1-6.5 ms
+	self:UpdateAllFiltersActivity()  -- 0.8 ms
+	self:ReanchorActiveFilters()  	 -- 40-50 us
 
 	self.loadedMapId = newMapId
+	GLOBAL_MP_Perf.Finish('OnMapChanged')
 end
 
 function addon:UpdateAllPins()
+	GLOBAL_MP_Perf.Start('UpdateAllPins')
 	for pinType = 1, self.filterCount do
 		self:UpdatePins(pinType)
 	end
+	GLOBAL_MP_Perf.Finish('UpdateAllPins')
 end
 
 function addon:UpdateAllFiltersActivity()
 	-- df('UpdateAllFiltersVisibility')
+	GLOBAL_MP_Perf.Start('UpdateAllFiltersActivity')
 	for pinType = 1, self.filterCount do
 		-- TODO: decide how to implement feature to hide checkboxes
 		-- TODO: not perfect because it takes more than accectable, can split getPins into 2 methods \
@@ -3268,6 +3317,7 @@ function addon:UpdateAllFiltersActivity()
 		local pins = PinTypes[pinType].getPins(self)
 		self:SetCheckboxTypeActive(pinType, not not pins)
 	end
+	GLOBAL_MP_Perf.Finish('UpdateAllFiltersActivity')
 end
 
 -- ----------------------------------------------------------------------------

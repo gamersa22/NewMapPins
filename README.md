@@ -17,7 +17,7 @@
 - [x] compass support
 - [ ] tooltip issue - it hides slowly after map closed unlike vanilla map tooltips - instant hide synced with map
 - [ ] rework of data format
-- [ ] performance test points
+- [x] performance test points
 - [ ] async support
 - [ ] tooltip strings move out?
 - [ ] make pool actually work (acquire and free checkboxes)
